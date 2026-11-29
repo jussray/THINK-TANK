@@ -144,3 +144,13 @@ test('Cloudflare AI limiter binding is explicit and bounded',async()=>{
   assert.equal(binding.simple.period,60);
   assert.ok(binding.simple.limit<=5);
 });
+
+test('a rejected limiter remains inside the API error boundary with no model call',async()=>fakeUpstream(async calls=>{
+  const unavailable=env({AI_RATE_LIMIT:{limit:async()=>{throw new Error('private fixture detail');}}});
+  const response=await frontdoor.fetch(request('/api/ai/interview',input),unavailable);
+  assert.equal(response.status,503);
+  const body=await response.json();
+  assert.ok(body.error);
+  assert.ok(!JSON.stringify(body).includes('private fixture detail'));
+  assert.equal(providerCalls(calls).length,0);
+}));

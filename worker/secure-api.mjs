@@ -159,7 +159,7 @@ export async function api(request, env, pathname) {
     }
     if (pathname === '/api/ai/interview' || pathname === '/api/ai/synthesize') {
       if (method !== 'POST') return result({ error: 'Method not allowed' },405);
-      return handleAiAction({ pathname, body, session, env, upstream, reply:result });
+      return await handleAiAction({ pathname, body, session, env, upstream, reply:result });
     }
     if (pathname === '/api/ideas' && method === 'GET') {
       const where = new URLSearchParams({ select: 'id,title,revision,updated_at', owner_user_id: 'eq.' + session.user.id, order: 'updated_at.desc', limit: '100' });
