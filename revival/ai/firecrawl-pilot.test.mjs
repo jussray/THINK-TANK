@@ -40,3 +40,14 @@ test('durable object claims one slot per day without storing user data',async()=
   assert.equal((await object.fetch(make())).status,409);
   assert.equal(records.size,1);
 });
+
+test('worker export and SQLite budget binding agree; pilot stays disabled',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const config=JSON.parse(await readFile(new URL('../../wrangler.frontdoor.jsonc',import.meta.url),'utf8'));
+  const worker=await import('../../worker/frontdoor.mjs');
+  assert.equal(worker.FirecrawlResearchBudget,FirecrawlResearchBudget);
+  assert.deepEqual(config.durable_objects.bindings.find(b=>b.name==='FIRECRAWL_RESEARCH_BUDGET'),
+    {name:'FIRECRAWL_RESEARCH_BUDGET',class_name:'FirecrawlResearchBudget'});
+  assert.ok(config.migrations.some(m=>m.new_sqlite_classes?.includes('FirecrawlResearchBudget')));
+  assert.equal(config.vars.TT_FIRECRAWL_ENABLED,'false');
+});
