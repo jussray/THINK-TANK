@@ -10,5 +10,24 @@
     }
   ],
   "preview_urls": false,
-  "workers_dev": false
+  "workers_dev": false,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FIRECRAWL_RESEARCH_BUDGET",
+        "class_name": "FirecrawlResearchBudget"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "firecrawl-research-budget-v1",
+      "new_sqlite_classes": [
+        "FirecrawlResearchBudget"
+      ]
+    }
+  ],
+  "vars": {
+    "TT_FIRECRAWL_ENABLED": "false"
+  }
 }
