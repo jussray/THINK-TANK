@@ -1,3 +1,4 @@
+import { runMarketResearchPilot } from '../revival/ai/firecrawl-pilot.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
@@ -142,6 +143,18 @@ export async function api(request, env, pathname) {
     }
     const session = await authenticate(request, env);
     if (!session) return result({ error: 'Sign in required', ...(pathname === '/api/auth/me' ? {service: 'think-tank-auth-v1'} : {}) }, 401, clearCookies());
+    if (pathname === '/api/research/market' && method === 'POST') {
+      if (env.TT_FIRECRAWL_ENABLED !== 'true') return result({ error: 'Research unavailable' }, 503, session.set);
+      try {
+        const observation = await runMarketResearchPilot(body, session.user, env);
+        return result(observation, 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'INVALID_RESEARCH_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({ error: 'Research request not completed' }, status, session.set);
+      }
+    }
     if (pathname === '/api/auth/me' && method === 'GET') return result({ service: 'think-tank-auth-v1', user: safeMember(session.user) }, 200, session.set);
     if (pathname === '/api/ideas' && method === 'GET') {
       const where = new URLSearchParams({ select: 'id,title,revision,updated_at', owner_user_id: 'eq.' + session.user.id, order: 'updated_at.desc', limit: '100' });
