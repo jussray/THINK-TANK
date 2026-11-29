@@ -31,3 +31,8 @@ test('ignores comments and non-data-only events', () => {
 test('does not dispatch an event without its terminating blank line', () => {
   assert.deepEqual(framesFromChunks(['data: incomplete']), []);
 });
+
+test('dispatches a complete bare-CR event at end of stream', () => {
+  assert.deepEqual(framesFromChunks(['data: one\r\r']), [{ data: 'one' }]);
+  assert.deepEqual(framesFromChunks(['data: one\r', '\r']), [{ data: 'one' }]);
+});
