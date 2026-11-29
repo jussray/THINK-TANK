@@ -71,3 +71,7 @@ not a choice between two competing products.**
   until their implementations and real-path tests pass.
 - Do not modify `main`, merge a PR, or deploy this revival without the
   founder's review and approval.
+
+## Existing-task continuity and portable export
+
+For explicit owner requests to add to tasks or update automations, refine the relevant existing scheduled task in place; preserve identity, cadence, enabled state, original purpose and unrelated instructions. Never create, close, pause, delete or replace a task to fit a quota. Report missing scheduler access or a missing suitable task. Export only sanitized applicable workflow instructions into the authorized project's existing carrier, never private prompts, scheduler IDs, personal data or secrets. Use non-sensitive fingerprints and 5W1H receipts; separate actual scheduler readback, repository/CI, and observed runtime evidence. Do not blindly retry uncertain delivery or close issues before verified acceptance. Preserve local product boundaries, deterministic V0 evidence, idea ownership and consent. No portfolio authority, live AI, billing, publishing or production authority is conferred. Instruction export is not runtime adoption or provider activation.
