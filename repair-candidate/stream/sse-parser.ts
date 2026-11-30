@@ -3,34 +3,38 @@ export interface SSEFrame { data: string }
 export class SSEParser {
   private decoder = new TextDecoder()
   private buffer = ''
+  private previousChunkEndedWithCR = false
+
   push(bytes: Uint8Array): SSEFrame[] {
-    this.buffer += this.decoder.decode(bytes, { stream: true })
-    return this.drain(false)
+    this.append(this.decoder.decode(bytes, { stream: true }))
+    return this.drain()
   }
   finish(): SSEFrame[] {
-    this.buffer += this.decoder.decode()
-    return this.drain(true)
+    this.append(this.decoder.decode())
+    return this.drain()
   }
-  private drain(final: boolean): SSEFrame[] {
-    const frames: SSEFrame[] = []
-    // A trailing CR may be the first half of a CRLF split across chunks, so hold it.
-    // The held CR is the LATEST byte: it is kept after the unconsumed remainder.
-    // At end of stream nothing else can arrive, so it is released as a terminator.
-    const held = !final && this.buffer.endsWith('\r') ? '\r' : ''
-    const body = this.buffer.slice(0, this.buffer.length - held.length).replace(/\r\n|\r/g, '\n')
-    const cut = body.lastIndexOf('\n\n')
-    if (cut < 0) {
-      this.buffer = body + held
-      return frames
+  private append(decoded: string): void {
+    // A CR already ended the prior line. Ignore only its optional following LF.
+    // Empty decoded chunks can occur when UTF-8 code points span byte chunks.
+    if (!decoded) return
+    if (this.previousChunkEndedWithCR && decoded.startsWith('\n')) {
+      decoded = decoded.slice(1)
     }
-    const completed = body.slice(0, cut + 2)
-    this.buffer = body.slice(cut + 2) + held
+    this.previousChunkEndedWithCR = decoded.endsWith('\r')
+    this.buffer += decoded.replace(/\r\n|\r/g, '\n')
+  }
+  private drain(): SSEFrame[] {
+    const frames: SSEFrame[] = []
+    const cut = this.buffer.lastIndexOf('\n\n')
+    if (cut < 0) return frames
+    const completed = this.buffer.slice(0, cut + 2)
+    this.buffer = this.buffer.slice(cut + 2)
     for (const block of completed.split('\n\n')) {
       if (!block) continue
-      const data = block.split('\n')
+      const dataLines = block.split('\n')
         .filter(line => line.startsWith('data:'))
-        .map(line => line.slice(5).replace(/^ /, '')).join('\n')
-      if (data) frames.push({ data })
+        .map(line => line.slice(5).replace(/^ /, ''))
+      if (dataLines.length) frames.push({ data: dataLines.join('\n') })
     }
     return frames
   }
