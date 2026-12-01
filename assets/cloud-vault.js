@@ -12,6 +12,46 @@
   const store = new ThinkTankStores.LocalIdeaStore();
   region.append(message, tools, list);
   const tell = text => { message.textContent = text; };
+  let researchPending=false, researchGeneration=0;
+  const researchRegion=document.createElement('section');
+  researchRegion.className='card';
+  researchRegion.hidden=true;
+  region.append(researchRegion);
+  async function addResearch() {
+    const generation=researchGeneration;
+    const capability=await call('/api/research/status').catch(()=>null);
+    if(generation!==researchGeneration||capability?.enabled!==true||capability.requiresExplicitConsent!==true)return;
+    const label=document.createElement('label');
+    label.textContent='Public market research topic ';
+    const select=document.createElement('select');
+    const topics=['retail','education','productivity','entertainment','accessibility'];
+    for(const topic of topics.filter(t=>Array.isArray(capability.topics)&&capability.topics.includes(t))){
+      const option=document.createElement('option');option.value=topic;option.textContent=topic;select.append(option);
+    }
+    if(!select.options.length)return;
+    label.append(select);
+    const output=document.createElement('div');
+    output.setAttribute('aria-live','polite');
+    const run=button('Search public market sources',async()=>{
+      if(researchPending||generation!==researchGeneration)return;
+      const topic=select.value;
+      if(!topics.includes(topic)||!confirm('Search a predefined public topic using Firecrawl? No saved idea or account information will be sent. This consumes the pilot’s daily attempt.'))return;
+      researchPending=true;run.disabled=true;output.textContent='Searching public sources…';
+      try{
+        const data=await call('/api/research/market','POST',{topic,consent:true});
+        if(generation!==researchGeneration)return;
+        if(data.authorizing!==false||data.ideaMutation!==false||!Array.isArray(data.sources))throw Error('Unexpected research response');
+        output.replaceChildren();
+        const note=document.createElement('p');note.textContent='Unverified candidates · UNKNOWN · no idea changes saved';output.append(note);
+        for(const source of data.sources.slice(0,3)){
+          const item=document.createElement('p');item.textContent=String(source.title||'Public source')+' — '+String(source.url||'');output.append(item);
+        }
+        if(!data.sources.length){const empty=document.createElement('p');empty.textContent='No source candidates returned.';output.append(empty);}
+      }catch(error){if(generation===researchGeneration)output.textContent='Research not completed: '+error.message+'. No automatic retry.';}
+      finally{if(generation===researchGeneration){researchPending=false;run.disabled=false;}}
+    });
+    researchRegion.replaceChildren(label,run,output);researchRegion.hidden=false;
+  }
   function button(label, onClick) {
     const el = document.createElement('button');
     el.className = 'btn';
@@ -77,6 +117,7 @@
     if (!confirm('Sign out? Your browser still holds local ideas. Export a copy and clear browser data before sharing this device.')) return;
     try {
       await call('/api/auth/logout', 'POST', {});
+      researchGeneration++;researchPending=false;researchRegion.hidden=true;researchRegion.replaceChildren();
       tools.replaceChildren();
       list.replaceChildren();
       const link = document.createElement('a');
@@ -94,6 +135,7 @@
       tell('Signed in as ' + email + '. Nothing is uploaded automatically.');
       tools.append(button('Save current idea to private vault', saveCurrent), button('Refresh vault', refresh), button('Sign out of cloud', signOut));
       await refresh();
+      await addResearch();
     } catch (error) {
       if (error.status === 401) {
         const link = document.createElement('a');
