@@ -76,8 +76,20 @@ test('pending research is not duplicated or restored after sign-out',async()=>{
   const run=h.find('Search Exa public sources');
   run.click();run.click();
   assert.equal(h.posts().length,1);
+  const pendingOutput=walk(h.root).find(n=>n.textContent==='Searching public sources…');
+  assert.ok(pendingOutput,'pending result must exist before sign-out');
   h.find('Sign out of cloud').click();await settle();
   release();await settle();
   assert.equal(h.find('Search Exa public sources'),undefined);
-  assert.ok(!walk(h.root).some(n=>n.textContent.includes('census.gov')));
+  assert.ok(!walk(h.root).some(n=>n.textContent==='Unverified candidates · UNKNOWN · no idea changes saved'));
+  assert.ok(!walk(h.root).some(n=>n.textContent==='Public source — https://www.census.gov/data'));
+  assert.equal(pendingOutput.children.length,0,'late provider response must not update even the detached output');
+});
+
+test('completed public research actually renders the fixture before sign-out',async()=>{
+  const h=await harness();
+  h.find('Search Exa public sources').click();await settle();
+  assert.ok(walk(h.root).some(n=>n.textContent==='Public source — https://www.census.gov/data'));
+  h.find('Sign out of cloud').click();await settle();
+  assert.ok(!walk(h.root).some(n=>n.textContent==='Public source — https://www.census.gov/data'));
 });

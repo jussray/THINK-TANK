@@ -44,7 +44,7 @@ test('fixed provider origin, scoped search and bounded non-authorizing source re
       assert.equal(body.numResults,3);
       assert.equal(body.moderation,true);
       assert.equal(body.contents,undefined);
-      assert.ok(body.includeDomains.includes('census.gov'));
+      assert.deepEqual(body.includeDomains, ['census.gov','bls.gov','bea.gov','nsf.gov','ed.gov','ada.gov']);
       return Response.json({results:[
         {url:'https://www.census.gov/data',text:'untrusted text'},
         {url:'https://www.census.gov/data#duplicate'},
