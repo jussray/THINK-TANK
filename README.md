@@ -20,6 +20,14 @@ The deterministic role logic is intentionally **not** presented as production AI
 
 Provider-backed agents, server-side persistence, authentication, billing, Team, and API access remain outside the verified V0 slice until separately implemented and proved.
 
+## Interview recovery and staged account/AI implementation
+
+The local interview records answers before computing the final assessment. If an interruption leaves all four answers saved but no completed assessment, reopening the record offers **Finish assessment**. This action reuses the recorded answers and Idea Record identity instead of starting a new idea or adding a fifth answer. Concurrent submissions are guarded in the page controller. Regression coverage is in `tests/interview.spec.js`; exact-head browser execution is required before claiming the recovery path is verified.
+
+The account API and private idea-vault code are present in `worker/secure-api.mjs`. The staged founder-only AI interview and synthesis gateway requires an authenticated owner, explicit consent, server-side model credentials, and the AI rate-limit binding. These are source implementations, not evidence of live account sessions, cross-device recovery, provider execution, or a production cost ceiling. Keep external AI disabled until the authorization and spend gates are satisfied. The local heuristic remains available without an external provider.
+
+The supplied December 1 design export is a design reference, not an executable production baseline. Keep the existing approved cinematic design contract and actual Idea Record workflow; do not substitute mock scores, sample companies, decorative controls, or the exported design runtime for working application behavior.
+
 ## Capability truth
 
 The interview page (`index.html`) checks its browser actions against one project-owned capability policy. The other pages (`workspace.html`, `landing.html`) do not load that policy, so it is not a platform-wide gate.
