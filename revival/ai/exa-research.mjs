@@ -7,6 +7,7 @@ const TOPICS = Object.freeze({
   productivity: 'United States public software industry statistics',
   accessibility: 'United States public accessibility technology research',
 });
+export const EXA_PUBLIC_TOPICS = Object.freeze(Object.keys(TOPICS));
 const DOMAINS = Object.freeze(['census.gov', 'bls.gov', 'bea.gov', 'nsf.gov', 'ed.gov', 'ada.gov']);
 const LIMIT = 3;
 const MAX_BYTES = 131072;

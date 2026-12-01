@@ -1,4 +1,5 @@
 import { runMarketResearchPilot } from '../revival/ai/firecrawl-pilot.mjs';
+import { exaPilotStatus, runExaResearchPilot } from '../revival/ai/exa-pilot.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
@@ -143,6 +144,19 @@ export async function api(request, env, pathname) {
     }
     const session = await authenticate(request, env);
     if (!session) return result({ error: 'Sign in required', ...(pathname === '/api/auth/me' ? {service: 'think-tank-auth-v1'} : {}) }, 401, clearCookies());
+    if (pathname === '/api/research/exa/status' && method === 'GET') {
+      return result(exaPilotStatus(session.user, env), 200, session.set);
+    }
+    if (pathname === '/api/research/exa' && method === 'POST') {
+      try {
+        return result(await runExaResearchPilot(body, session.user, env), 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'EXA_INVALID_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({error:'Research request not completed'},status,session.set);
+      }
+    }
     if (pathname === '/api/research/status' && method === 'GET') {
       const owners=String(env.TT_FIRECRAWL_OWNER_IDS||'').split(',').map(id=>id.trim());
       const enabled=env.TT_FIRECRAWL_ENABLED==='true' && typeof env.FIRECRAWL_API_KEY==='string' &&

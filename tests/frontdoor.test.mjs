@@ -224,3 +224,68 @@ test('research status exposes only the catalog to an authenticated configured ow
   assert.equal((await frontdoor.fetch(req('/api/research/status','GET',undefined,null),configured)).status,401);
   assert.ok(calls.every(c=>c.path==='/auth/v1/user'));
 }));
+
+test('Exa route is closed by default, owner-only, consent-bound and same-origin',async()=>{
+  const previous=globalThis.fetch;
+  let providerCalls=0,reservations=0;
+  const names=[];
+  const configured={...env,TT_EXA_ENABLED:'true',TT_EXA_OWNER_IDS:A,EXA_API_KEY:'fixture-only',
+    FIRECRAWL_RESEARCH_BUDGET:{idFromName:name=>{names.push(name);return name;},get:()=>({fetch:async request=>{
+      assert.equal(request.method,'POST');
+      reservations++;
+      return reservations===1?Response.json({id:'market-research:'+new Date().toISOString().slice(0,10)},{status:201}):new Response(null,{status:409});
+    }})}};
+  globalThis.fetch=async(raw,options={})=>{
+    const url=new URL(raw);
+    if(url.origin===env.SUPABASE_URL && url.pathname==='/auth/v1/user'){
+      const token=new Headers(options.headers).get('Authorization');
+      const user=token==='Bearer goodA'?A:token==='Bearer goodB'?B:null;
+      return user?Response.json({id:user,email_confirmed_at:'2026-01-01'}):new Response(null,{status:401});
+    }
+    if(url.href==='https://api.exa.ai/search'){
+      providerCalls++;
+      assert.equal(options.method,'POST');
+      assert.equal(options.redirect,'error');
+      assert.equal(new Headers(options.headers).get('x-api-key'),'fixture-only');
+      const body=JSON.parse(options.body);
+      assert.equal(body.query,'United States public retail industry statistics');
+      assert.equal(body.numResults,3);
+      assert.ok(!JSON.stringify(body).includes(A));
+      return Response.json({results:[{url:'https://www.census.gov/data'}]});
+    }
+    throw Error('unexpected request');
+  };
+  try {
+    const body={topic:'retail',consent:true};
+    const invoke=(data=body,token='goodA',settings=configured,extra={})=>frontdoor.fetch(req('/api/research/exa','POST',data,token,extra),settings);
+    assert.equal((await invoke(body,null)).status,401);
+    assert.equal((await invoke(body,'goodB')).status,403);
+    assert.equal((await invoke(body,'goodA',configured,{Origin:'https://example.test'})).status,403);
+    assert.equal((await invoke(body,'goodA',{...configured,TT_EXA_ENABLED:'false'})).status,503);
+    assert.equal((await invoke({...body,privateText:'fixture'})).status,400);
+    assert.equal((await invoke({...body,consent:false})).status,400);
+    assert.equal((await invoke(body,'goodA',{...configured,FIRECRAWL_RESEARCH_BUDGET:undefined})).status,429);
+    const status=await frontdoor.fetch(req('/api/research/exa/status'),configured);
+    assert.equal((await status.json()).enabled,true);
+    const deniedStatus=await frontdoor.fetch(req('/api/research/exa/status','GET',undefined,'goodB'),configured);
+    assert.deepEqual(await deniedStatus.json(),{enabled:false,topics:[],requiresExplicitConsent:true});
+    assert.equal(reservations,0);assert.equal(providerCalls,0);
+    const response=await invoke();
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('Cache-Control'),/no-store/);
+    const result=await response.json();
+    assert.equal(result.authorizing,false);assert.equal(result.ideaMutation,false);
+    assert.equal(result.provider,'exa');assert.equal(result.sources[0].verificationState,'UNKNOWN');
+    assert.ok(!JSON.stringify(result).includes(A));
+    assert.equal((await invoke()).status,429);
+    assert.equal(providerCalls,1);assert.equal(reservations,2);
+    assert.deepEqual(names,['global-exa-research-v1','global-exa-research-v1']);
+  } finally {globalThis.fetch=previous;}
+});
+
+test('checked-in Exa configuration stays disabled',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const config=JSON.parse(await readFile(new URL('../wrangler.frontdoor.jsonc',import.meta.url),'utf8'));
+  assert.equal(config.vars.TT_EXA_ENABLED,'false');
+  assert.ok(!Object.hasOwn(config.vars,'EXA_API_KEY'));
+});

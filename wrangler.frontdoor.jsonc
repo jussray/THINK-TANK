@@ -28,6 +28,7 @@
     }
   ],
   "vars": {
-    "TT_FIRECRAWL_ENABLED": "false"
+    "TT_FIRECRAWL_ENABLED": "false",
+    "TT_EXA_ENABLED": "false"
   }
 }
