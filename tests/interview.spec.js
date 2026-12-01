@@ -304,3 +304,43 @@ test('a structurally valid import carrying a hostile capabilities table cannot e
   expect(outcome.canBill).toBe(false);
   expect(outcome.canAgent).toBe(false);
 });
+
+test('a recovered four-answer interview can finish exactly once without adding an answer', async ({ page }) => {
+  await startInterview(page);
+  await answerInterview(page, DEFAULT_ANSWERS.slice(0, 3));
+  const payload = await downloadRecord(page);
+  payload.record.answers.push({
+    question: 'What would make this hard to copy if it starts working?',
+    answer: DEFAULT_ANSWERS[3],
+    createdAt: new Date().toISOString()
+  });
+  await page.getByTestId('import-record').setInputFiles({
+    name: 'interrupted-final-answer.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#sessionState')).toHaveText('REVIEW REQUIRED');
+  await page.reload();
+  await expect(page.locator('#sessionState')).toHaveText('REVIEW REQUIRED');
+  await expect(page.getByTestId('answer-input')).toBeDisabled();
+  await expect(page.getByTestId('submit-answer')).toHaveText('Finish assessment');
+  await page.evaluate(async () => { await Promise.all([answer(), answer()]); });
+  await expect(page.locator('#sessionState')).toHaveText('COMPLETE');
+  const completed = await downloadRecord(page);
+  expect(completed.record.id).toBe(payload.record.id);
+  expect(completed.record.answers).toEqual(payload.record.answers);
+  expect(completed.record.versions).toHaveLength(1);
+  await page.reload();
+  const restored = await downloadRecord(page);
+  expect(restored.record.versions).toHaveLength(1);
+});
+
+test('concurrent answer submissions record only one answer', async ({ page }) => {
+  await startInterview(page);
+  await page.getByTestId('answer-input').fill(DEFAULT_ANSWERS[0]);
+  await page.evaluate(async () => { await Promise.all([answer(), answer()]); });
+  await expect(page.locator('#sessionState')).toHaveText('QUESTION 2/4');
+  const payload = await downloadRecord(page);
+  expect(payload.record.answers).toHaveLength(1);
+  expect(payload.record.answers[0].answer).toBe(DEFAULT_ANSWERS[0]);
+});

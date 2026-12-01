@@ -15,6 +15,7 @@ const ideaReadModel=ideaStore;
 let record=null;
 let questionIndex=0;
 let pivotRequested=false;
+let answerPending=false;
 function now(){return new Date().toISOString()}
 function setPortabilityStatus(message){$('portabilityStatus').textContent=message}
 function errorMessage(error){return error instanceof Error?error.message:'invalid record'}
@@ -24,10 +25,10 @@ async function save(){record=await ideaStore.saveCurrent(record);await renderRec
 async function load(){try{return await ideaReadModel.loadCurrent()}catch(error){setPortabilityStatus(`Stored Idea Record refused: ${errorMessage(error)}`);return null}}
 function showInterviewMode(on,idea=''){$('setup').classList.toggle('hidden',on);$('startSummary').classList.toggle('hidden',!on);$('startIdea').textContent=on?idea:'';$('interviewIdle').classList.toggle('hidden',on);$('conversation').classList.toggle('hidden',!on)}
 function addMessage(role,text){const node=document.createElement('div');node.className=`msg ${role.toLowerCase()}`;const roleNode=document.createElement('div');roleNode.className='role';roleNode.textContent=role;const textNode=document.createElement('div');textNode.textContent=text;node.append(roleNode,textNode);$('transcript').appendChild(node);$('transcript').scrollTop=$('transcript').scrollHeight}
-async function finish(){await requireCapability(C.ANALYSIS_RUN);const assessment=ThinkTankDomain.assessIdea(record);record.scorecard=assessment.scorecard;record.critique=assessment.critique;record.modules=assessment.modules;record.pattern=assessment.pattern;record.status='complete';record.updatedAt=now();const version={schemaVersion:ThinkTankContracts.SCHEMA.IDEA_VERSION,version:record.versions.length+1,createdAt:now(),idea:record.idea,scorecard:record.scorecard,modules:record.modules};record.versions.push(version);await save();addMessage('CRITIC',record.critique);addMessage('SCORECARD',`Market ${record.scorecard.market}/10 · Differentiation ${record.scorecard.differentiation}/10 · Timing ${record.scorecard.timing}/10`);addMessage('SYNTHESIZER','Record built: customer, current alternative, wedge, and moat are now captured.');addMessage('MATCHMAKER',record.pattern);$('answerInput').disabled=true;$('answerBtn').disabled=true;$('sessionState').textContent='COMPLETE';$('currentQuestion').textContent='Interview complete.';syncProgress();setPortabilityStatus('Interview complete. Your Idea Record and results are saved in this browser.')}
+async function finish(){await requireCapability(C.ANALYSIS_RUN);if(!record||record.status!=='interviewing'||record.answers.length!==QUESTIONS.length)return;const assessment=ThinkTankDomain.assessIdea(record);const completed={...record,...assessment,status:'complete',updatedAt:now()};const version={schemaVersion:ThinkTankContracts.SCHEMA.IDEA_VERSION,version:record.versions.length+1,createdAt:now(),idea:record.idea,scorecard:assessment.scorecard,modules:assessment.modules};completed.versions=[...record.versions,version];record=await ideaStore.saveCurrent(completed);await renderRecord();addMessage('CRITIC',record.critique);addMessage('SCORECARD',`Market ${record.scorecard.market}/10 · Differentiation ${record.scorecard.differentiation}/10 · Timing ${record.scorecard.timing}/10`);addMessage('SYNTHESIZER','Record built: customer, current alternative, wedge, and moat are now captured.');addMessage('MATCHMAKER',record.pattern);$('answerInput').disabled=true;$('answerBtn').disabled=true;$('sessionState').textContent='COMPLETE';$('currentQuestion').textContent='Interview complete.';syncProgress();setPortabilityStatus('Interview complete. Your Idea Record and results are saved in this browser.')}
 function ask(){addMessage('INTERVIEWER',QUESTIONS[questionIndex]);$('sessionState').textContent=`QUESTION ${questionIndex+1}/${QUESTIONS.length}`;$('currentQuestion').textContent=QUESTIONS[questionIndex];$('answerBtn').innerHTML=questionIndex===QUESTIONS.length-1?'Finish <span aria-hidden="true">→</span>':'Next <span aria-hidden="true">→</span>';syncProgress()}
 function syncProgress(){const total=QUESTIONS.length;const done=Boolean(record&&record.status==='complete');const answered=done?total:Math.min(questionIndex,total);$('progressFill').style.width=`${Math.round(answered/total*100)}%`;$('progressBar').setAttribute('aria-valuenow',String(answered));$('progressLabel').textContent=done?`Complete · ${total} of ${total} answered`:answered===total?'All answers recorded · review required':`Question ${answered+1} of ${total}`}
-async function resumeInterview(r){if(!r||r.status!=='interviewing')return;record=r;questionIndex=Math.min(Array.isArray(r.answers)?r.answers.length:0,QUESTIONS.length);showInterviewMode(true,r.idea);$('transcript').textContent='';$('answerInput').disabled=false;$('answerBtn').disabled=false;for(let i=0;i<questionIndex;i++){const entry=r.answers[i];addMessage('INTERVIEWER',entry.question||QUESTIONS[i]);addMessage('FOUNDER',entry.answer)}if(questionIndex<QUESTIONS.length){ask();setPortabilityStatus('Recovered in-progress interview.')}else{$('sessionState').textContent='REVIEW REQUIRED';$('currentQuestion').textContent='All answers are recorded.';syncProgress();setPortabilityStatus('Recovered all interview answers but no completed assessment. Start a new idea or import a completed record.')}}
+async function resumeInterview(r){if(!r||r.status!=='interviewing')return;record=r;questionIndex=Math.min(Array.isArray(r.answers)?r.answers.length:0,QUESTIONS.length);showInterviewMode(true,r.idea);$('transcript').textContent='';$('answerInput').disabled=false;$('answerBtn').disabled=false;for(let i=0;i<questionIndex;i++){const entry=r.answers[i];addMessage('INTERVIEWER',entry.question||QUESTIONS[i]);addMessage('FOUNDER',entry.answer)}if(questionIndex<QUESTIONS.length){ask();setPortabilityStatus('Recovered in-progress interview.')}else{$('sessionState').textContent='REVIEW REQUIRED';$('currentQuestion').textContent='All answers are recorded.';syncProgress();$('answerInput').value='';$('answerInput').disabled=true;$('answerBtn').textContent='Finish assessment';setPortabilityStatus('Recovered all four answers. Finish the assessment without re-entering your answers.')}}
 async function start(){
   const idea=$('ideaInput').value.trim();
   if(!idea)return;
@@ -63,7 +64,35 @@ async function start(){
   setPortabilityStatus(pivot?'Started an explicit pivot. Prior assessment versions and founder workspace remain saved.':'Started a separate idea. Earlier ideas remain saved in My Ideas.');
   ask();
 }
-async function answer(){const value=$('answerInput').value.trim();if(!value||!record)return;addMessage('FOUNDER',value);record.answers.push({question:QUESTIONS[questionIndex],answer:value,createdAt:now()});record.updatedAt=now();await save();$('answerInput').value='';questionIndex++;if(questionIndex<QUESTIONS.length)ask();else await finish()}
+async function answer(){
+  if(answerPending||!record||record.status!=='interviewing')return;
+  const value=$('answerInput').value.trim();
+  if(record.answers.length<QUESTIONS.length&&!value)return;
+  answerPending=true;
+  $('answerBtn').disabled=true;
+  $('answerInput').disabled=true;
+  try{
+    if(record.answers.length<QUESTIONS.length){
+      const index=record.answers.length;
+      const next={...record,answers:[...record.answers,{question:QUESTIONS[index],answer:value,createdAt:now()}],updatedAt:now()};
+      record=await ideaStore.saveCurrent(next);
+      questionIndex=record.answers.length;
+      addMessage('FOUNDER',value);
+      $('answerInput').value='';
+      await renderRecord();
+      if(questionIndex<QUESTIONS.length){ask();return}
+    }
+    await finish();
+  }catch(error){
+    if(record?.status==='interviewing'&&record.answers.length===QUESTIONS.length)await resumeInterview(record);
+    throw error;
+  }finally{
+    answerPending=false;
+    const interviewing=record?.status==='interviewing';
+    $('answerBtn').disabled=!interviewing;
+    $('answerInput').disabled=!interviewing||record.answers.length===QUESTIONS.length;
+  }
+}
 function showResetConfirm(){$('resetConfirm').classList.remove('hidden');$('resetCancel').focus()}function hideResetConfirm(){$('resetConfirm').classList.add('hidden')}async function confirmReset(){hideResetConfirm();await reset()}async function reset(){await ideaStore.clearCurrent();record=null;questionIndex=0;showInterviewMode(false);$('ideaInput').value='';$('answerInput').value='';$('answerInput').disabled=false;$('answerBtn').disabled=false;$('transcript').textContent='';$('sessionState').textContent='READY';$('currentQuestion').textContent='';syncProgress();setPortabilityStatus('Ready.');await renderRecord()}
 function appendText(parent,tag,text,className){const node=document.createElement(tag);if(className)node.className=className;node.textContent=text;parent.appendChild(node);return node}
 function renderVisualResults(r){const ready=Boolean(r && r.status==='complete' && r.scorecard);$('resultsStatus').textContent=ready?'Scored · heuristic':'Awaiting interview';$('resultsEmpty').classList.toggle('hidden',ready);$('resultsLive').classList.toggle('hidden',!ready);if(!ready)return;$('resultIdea').textContent=r.idea;$('resultScore').textContent=(r.scorecard.total??'n/a')+'/10';$('resultBottomLine').textContent='Heuristic total '+r.scorecard.total+'/10 from your four answers. Demand is unverified: treat this as a first pass, not evidence.';const s=r.scorecard;[['barMarket','valMarket',s.market],['barDifferentiation','valDifferentiation',s.differentiation],['barTiming','valTiming',s.timing]].forEach(([bar,val,n])=>{$(bar).style.width=`${Math.max(0,Math.min(10,Number(n)||0))*10}%`;$(val).textContent=`${n??'n/a'}/10`});const m=r.modules||{};$('resultCustomer').textContent=m.customer||'Not recorded';$('resultAlternative').textContent=m.alternative||'Not recorded';$('resultWedge').textContent=m.wedge||'Not recorded';$('resultMoat').textContent=m.moat||'Not recorded';$('resultCritique').textContent=r.critique||'No critique recorded.';$('resultPattern').textContent=r.pattern||'No strategic pattern recorded.'}
