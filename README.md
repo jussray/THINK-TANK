@@ -193,3 +193,8 @@ The Worker initiates PKCE via same-origin POST, stores the verifier in a ten-min
 ### Public front-door release preflight
 
 The existing Workers Builds integration deploys the static origin from main, not the secure public front door. CI bundles the latter with Wrangler dry-run and never promotes it. The manual Access Boundary workflow also runs `scripts/verify-frontdoor-version.mjs` using the read-only Cloudflare token. It compares the 100% active version's reported bindings with current script settings and fails closed on missing, changed, split or unsupported configuration. This checks provider metadata, not actual authentication behavior. If the provider exposes inconsistent version metadata, resolve that discrepancy and verify the public API independently before promoting any front-door version. Never deploy the legacy redirect configuration or overwrite live bindings to silence the guard. Social providers remain disabled until their shared Supabase configuration and real controlled login are verified. The source and production deployment approvals are separate.
+
+
+### Code scanning release gate
+
+The CodeQL workflow scans JavaScript and TypeScript on pull requests targeting main and pushes to main, using pinned actions and scoped security-event upload permission. A successful scan and uploaded analysis are required evidence, not a substitute for reviewing reported alerts. GitHub's Governance ruleset remains unchanged. If repository default setup is already enabled, reconcile the scanning configuration through an authorized administrator before activating advanced setup; do not disable protection to merge.
