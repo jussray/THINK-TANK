@@ -181,3 +181,10 @@ See [`docs/BUYER_TRANSFER.md`](docs/BUYER_TRANSFER.md) for the transfer boundary
 ## Project sovereignty
 
 Read [`docs/PROJECT_SOVEREIGNTY.md`](docs/PROJECT_SOVEREIGNTY.md). External providers are adapters, not product identity. Critical state must keep a project-owned recovery/export path.
+
+
+### Think Tank social account entry
+
+Social sign-in is disabled by default. The public front-door Worker checks both an explicit `THINK_TANK_GOOGLE_AUTH_ENABLED=true` or `THINK_TANK_APPLE_AUTH_ENABLED=true` binding and the corresponding enabled provider in Supabase Auth settings. Configure the providers in the authorized Supabase project first; register its provider callback URL with Google/Apple and allow the exact application callback `https://thinktank.jussco.company/api/auth/oauth/callback` in Supabase URL configuration. Keep provider credentials in the provider/Supabase configuration, never in browser code. Review provider-specific requirements before activation.
+
+The Worker initiates PKCE via same-origin POST, stores the verifier in a ten-minute Secure HttpOnly cookie, exchanges the code server-side, and only creates existing session cookies after verified-user lookup. No tokens are returned to client JavaScript. Failed or unconfigured social entry leaves the email and local exploration paths available. Provider settings, a real controlled test account, and exact live deployment verification remain required before claiming social login works in production.

@@ -110,3 +110,24 @@ test('mobile account forms stay reachable at 320px without enabling unavailable 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0);
   }
 });
+
+
+test('social buttons appear only for configured providers and signup requires consent', async ({ page }) => {
+  await page.route('**/api/auth/me', route => route.fulfill({status:401,contentType:'application/json',body:'{"service":"think-tank-auth-v1"}'}));
+  await page.route('**/api/auth/providers', route => route.fulfill({status:200,contentType:'application/json',body:'{"providers":["google"]}'}));
+  let requests=0;
+  await page.route('**/api/auth/oauth/start', route => {
+    requests++;
+    return route.fulfill({status:400,contentType:'application/json',body:'{"error":"Unavailable"}'});
+  });
+  await page.goto('/create-account.html');
+  await expect(page.getByRole('button',{name:'Continue with Google'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Continue with Apple'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Continue with Google'}).click();
+  await expect(page.locator('#accountStatus')).toContainText('Please confirm');
+  expect(requests).toBe(0);
+  await page.locator('input[name="accountConsent"]').check();
+  await page.getByRole('button',{name:'Continue with Google'}).click();
+  await expect(page.locator('#accountStatus')).toContainText('Social sign-in could not start');
+  expect(requests).toBe(1);
+});
