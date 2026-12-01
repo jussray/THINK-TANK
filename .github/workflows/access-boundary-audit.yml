@@ -48,7 +48,7 @@ jobs:
           npm run check:domain-purity
 
   live-configuration-audit:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: source-contract
     runs-on: ubuntu-24.04
     steps:
@@ -72,7 +72,7 @@ jobs:
           CLOUDFLARE_ACCESS_READ_TOKEN: ${{ secrets.CLOUDFLARE_ACCESS_READ_TOKEN }}
         run: node scripts/verify-frontdoor-version.mjs
       - name: Optional recent owner login evidence (read-only, no PII output)
-        if: inputs.verify_owner_login == true
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_owner_login == true
         shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

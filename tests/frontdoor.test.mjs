@@ -18,7 +18,7 @@ function req(path, method='GET', body, token='goodA', extra={}) {
       ...(token?{Cookie:'__Host-tt_access='+token}:{}), ...extra},
     body:body===undefined?undefined:JSON.stringify(body) });
 }
-const rec = (changes={}) => ({schemaVersion:'IdeaRecordV1',id:IDEA,idea:'Private idea',...changes});
+const rec = (changes={}) => ({schemaVersion:'IdeaRecordV1',id:IDEA,idea:'Private idea',status:'interviewing',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',answers:[],modules:{},scorecard:null,critique:'',pattern:'',versions:[],...changes});
 async function withMock(fn) {
   const prev=globalThis.fetch; const rows=new Map();const calls=[];
   globalThis.fetch=async (raw,opt={})=>{
@@ -129,6 +129,76 @@ test('oversized or malformed idea payload cannot write',async()=>withMock(async(
   assert.equal(malformed.status,400);
   assert.equal(rows.size,0);
 }));
+
+test('anonymous visitors can open welcome and account pages, but cannot fetch workspace or app code',async()=>{
+  for(const path of ['/','/landing.html','/signin.html','/create-account.html','/assets/auth-entry.js']) {
+    assert.equal((await frontdoor.fetch(req(path,'GET',undefined,null),env)).status,200,path);
+  }
+  for(const path of ['/index.html','/index','/app','/workspace','/workspace.html','/onboarding.html','/workspace/','/%77orkspace.html']) {
+    const r=await frontdoor.fetch(req(path,'GET',undefined,null),env);
+    assert.equal(r.status,303,path); assert.equal(r.headers.get('location'),'/signin.html');
+    assert.match(r.headers.get('cache-control'),/no-store/);
+  }
+  for(const path of ['/app/index-page.js','/assets/cloud-vault.js','/assets/cinematic-app.css']) {
+    const r=await frontdoor.fetch(req(path,'GET',undefined,null),env);
+    assert.equal(r.status,401,path);
+  }
+});
+test('workspace requires a verified session and cannot be cached or indexed',async()=>withMock(async()=>{
+  const good=await frontdoor.fetch(req('/workspace.html'),env);
+  assert.equal(good.status,200); assert.match(await good.text(),/workspace/);
+  assert.match(good.headers.get('cache-control'),/no-store/);
+  assert.match(good.headers.get('x-robots-tag'),/noindex/);
+  const bad=await frontdoor.fetch(req('/workspace.html','GET',undefined,'forged'),env);
+  assert.equal(bad.status,303);
+  const down=await frontdoor.fetch(req('/workspace.html'),{APP:env.APP});
+  assert.equal(down.status,503);
+}));
+test('workspace session refresh propagates rotated cookies',async()=>withMock(async()=>{
+  const r=await frontdoor.fetch(req('/workspace.html','GET',undefined,'expired',{Cookie:'__Host-tt_access=expired; __Host-tt_refresh=refreshA'}),env);
+  assert.equal(r.status,200); assert.match(r.headers.get('set-cookie'),/rotated/);
+}));
+
+test('vault rejects malformed record shapes before any write',async()=>withMock(async({rows,calls})=>{
+  for(const record of [rec({answers:'invalid'}),rec({status:'invented'}),rec({versions:[{}]}),rec({scorecard:{total:99}})]){
+    const response=await frontdoor.fetch(req('/api/ideas','POST',{record}),env);
+    assert.equal(response.status,400);
+  }
+  assert.equal(rows.size,0);
+  assert.equal(calls.filter(c=>c.path==='/rest/v1/think_tank_idea_records').length,0);
+  const created=await frontdoor.fetch(req('/api/ideas','POST',{record:rec({capabilities:{'agent.run':true}})}),env);
+  assert.equal(created.status,201);
+  assert.equal(Object.hasOwn(rows.get(IDEA).record,'capabilities'),false);
+  const changed=await frontdoor.fetch(req('/api/ideas/'+IDEA,'PUT',{record:rec({answers:[{}]}),expectedRevision:1}),env);
+  assert.equal(changed.status,400);
+  assert.equal(rows.get(IDEA).revision,1);
+}));
+
+test('public guide artwork is available without exposing app code or private workspace',async()=>{
+  for(const name of ['critic','score','synth','match']){
+    const response=await frontdoor.fetch(req('/assets/orb-'+name+'.jpg','GET',undefined,null),env);
+    assert.equal(response.status,200);
+  }
+  assert.equal((await frontdoor.fetch(req('/app/index-page.js','GET',undefined,null),env)).status,401);
+  assert.equal((await frontdoor.fetch(req('/workspace.html','GET',undefined,null),env)).status,303);
+});
+
+test('credential-bearing Supabase requests reject redirects rather than follow them',async()=>{
+  const previous=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(raw,options={})=>{
+    calls.push({url:String(raw),redirect:options.redirect});
+    if(options.redirect==='error')throw new TypeError('redirect refused');
+    return Response.json({id:A,email_confirmed_at:'2026-01-01'});
+  };
+  try{
+    const response=await frontdoor.fetch(req('/api/auth/me'),env);
+    assert.equal(response.status,503);
+    assert.deepEqual(calls,[{url:env.SUPABASE_URL+'/auth/v1/user',redirect:'error'}]);
+    assert.equal(response.headers.get('set-cookie'),null);
+  }finally{globalThis.fetch=previous;}
+});
+
 
 test('social providers fail closed and honor upstream provider settings', async()=>withMock(async({calls})=>{
   const disabled=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),env);

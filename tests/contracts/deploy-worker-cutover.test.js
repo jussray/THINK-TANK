@@ -17,6 +17,8 @@ test('deploy workflow never publishes merely because a PR merges into main', () 
 test('manual deployment requires an exact current-main SHA and explicit provider cutover', () => {
   assert.match(triggers, /expected_main_sha:/);
   assert.match(triggers, /workers_builds_cutover_confirmed:/);
+  assert.match(triggers, /deploy_target:/);
+  assert.match(triggers, /default: static-origin/);
   assert.match(triggers, /default: false/);
   assert.match(workflow, /\$GITHUB_REF.*refs\/heads\/main/);
   assert.match(workflow, /\$CUTOVER_CONFIRMED.*true/);
@@ -30,9 +32,25 @@ test('build is pinned and remote main is rechecked before deploying', () => {
   const remoteChecks = workflow.match(/git ls-remote origin refs\/heads\/main/g) || [];
   assert.equal(remoteChecks.length, 2);
   const remoteRecheck = workflow.indexOf('Recheck main did not move before provider mutation');
-  const deploy = workflow.indexOf('Deploy the gated _site artifact');
+  const deploy = workflow.indexOf('Deploy the selected Worker');
   assert.ok(remoteRecheck > 0 && deploy > remoteRecheck);
   assert.match(workflow.slice(deploy), /npx --no-install wrangler deploy --config wrangler\.jsonc/);
+});
+
+test('only an explicit secure front door selection deploys its canonical auth Worker', () => {
+  const deploy = workflow.slice(workflow.indexOf('Deploy the selected Worker'));
+  assert.match(deploy, /static-origin\)\s+npx --no-install wrangler deploy --config wrangler\.jsonc\s+;;/);
+  assert.match(deploy, /secure-front-door\)[\s\S]*?npx --no-install wrangler deploy --config wrangler\.frontdoor\.jsonc --keep-vars\s+;;/);
+  assert.match(deploy, /\*\).*Unknown deployment target.*exit 1/);
+  assert.doesNotMatch(deploy, /wrangler\.front-door\.jsonc/);
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../wrangler.frontdoor.jsonc'), 'utf8'));
+  assert.equal(config.name, 'think-tank-public-front-door');
+  assert.equal(config.main, 'worker/frontdoor.mjs');
+  assert.deepEqual(config.services, [{ binding: 'APP', service: 'think-tank', environment: 'production' }]);
+  assert.equal(config.preview_urls, false);
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.route, undefined);
+  assert.equal(config.routes, undefined);
 });
 
 test('production verification is independent of deploy promotion', () => {

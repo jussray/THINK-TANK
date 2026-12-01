@@ -8,6 +8,9 @@
   const password = form.querySelector('#password');
   const confirmPassword = form.querySelector('#confirm');
   const submit = form.querySelector('button[type="submit"]');
+  const toggles = [...form.querySelectorAll('[data-password-toggle]')];
+  function hidePasswords(){for(const toggle of toggles){const input=document.getElementById(toggle.dataset.passwordToggle);input.type='password';toggle.setAttribute('aria-pressed','false');toggle.setAttribute('aria-label',input.id==='confirm'?'Show confirmation password':'Show password');}}
+  for(const toggle of toggles)toggle.addEventListener('click',()=>{const input=document.getElementById(toggle.dataset.passwordToggle);if(input.disabled)return;const show=input.type==='password';input.type=show?'text':'password';toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',(show?'Hide ':'Show ')+(input.id==='confirm'?'confirmation password':'password'));});
   const message = document.createElement('p');
   message.id = 'accountStatus';
   message.setAttribute('role', 'status');
@@ -16,16 +19,11 @@
   message.textContent = 'Checking secure accounts…';
   form.before(message);
   submit.disabled = true;
-  const explore = document.createElement('a');
-  explore.href = './index.html';
-  explore.className = 'btn-primary btn-motion';
-  explore.textContent = 'Explore locally without an account';
-  explore.style.display = 'inline-block';
-  explore.style.marginTop = '10px';
-  form.after(explore);
   function enable(ready) {
     for (const input of [email, password, confirmPassword]) if (input) input.disabled = !ready;
     submit.disabled = !ready;
+    for(const toggle of toggles)toggle.disabled=!ready;
+    if(!ready)hidePasswords();
   }
   function say(text) { message.textContent = text; }
   async function api(path, body) {
@@ -79,7 +77,7 @@
         section.append(button);
       }
       form.after(section);
-    } catch { /* Email and local routes remain available. */ }
+    } catch { /* Email account entry remains available. */ }
   }
   async function initialize() {
     try {
@@ -87,7 +85,7 @@
       const state = await response.json().catch(() => null);
       if (!state || state.service !== 'think-tank-auth-v1' || (response.status !== 200 && response.status !== 401)) throw Error('Unavailable');
       if (response.status === 200) {
-        say('You are already signed in. Open your workspace to save ideas to your private vault.');
+        window.location.assign('./workspace.html');
         submit.disabled = true;
         return;
       }
@@ -98,7 +96,7 @@
       void setupSocial();
     } catch {
       enable(false);
-      say('Secure account service is not available. You may still explore locally; do not enter a password.');
+      say('Secure account service is not available. Workspace access is paused until it returns; do not enter a password.');
     }
   }
   form.setAttribute('method', 'post');
@@ -114,6 +112,7 @@
       return say('Please confirm you understand private account data storage.');
     }
     submit.disabled = true;
+    hidePasswords();
     say('Checking your request…');
     try {
       const data = await api(signup ? '/api/auth/signup' : '/api/auth/login', { email: value, password: secret });
