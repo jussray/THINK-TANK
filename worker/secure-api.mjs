@@ -1,5 +1,5 @@
 import '../app/contracts/runtime-contracts.js';
-import { handleAiAction } from './ai-gateway.mjs';
+import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
@@ -156,7 +156,7 @@ export async function api(request, env, pathname) {
           session.user.id === env.THINK_TANK_AI_OWNER_USER_ID &&
           typeof env.ANTHROPIC_API_KEY === 'string' && Boolean(env.ANTHROPIC_API_KEY) &&
           typeof env.THINK_TANK_AI_MODEL === 'string' && Boolean(env.THINK_TANK_AI_MODEL.trim()) &&
-          typeof env.AI_RATE_LIMIT?.limit === 'function',
+          typeof env.AI_RATE_LIMIT?.limit === 'function' && aiLedgerReady(env),
         requiresExplicitConsent: true,
         provider: 'Anthropic',
         source: 'selected-private-idea'
