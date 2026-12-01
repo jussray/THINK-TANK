@@ -21,7 +21,7 @@ A coherent interview record can improve an idea, but it does not convert assumpt
 
 The canonical public entry surface is `landing.html`.
 
-`landing.html` is a presentation surface only. It introduces the product and routes visitors to sign in or create an account. The November 30, 2026 founder directive supersedes the prior anonymous artifact policy: workspace access requires a verified account, including direct links and private app assets.
+`landing.html` is a presentation surface only. It introduces the product and routes visitors to sign in or create an account. Four public marketing illustrations explain the deterministic guides; the exact four orb JPG assets are public decorative files, not private app state. No workspace actions or personal data are exposed by the guide band. The November 30, 2026 founder directive supersedes the prior anonymous artifact policy: workspace access requires a verified account, including direct links and private app assets.
 
 Canonical source repository:
 

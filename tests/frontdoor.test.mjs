@@ -167,3 +167,12 @@ test('vault rejects malformed record shapes before any write',async()=>withMock(
   assert.equal(changed.status,400);
   assert.equal(rows.get(IDEA).revision,1);
 }));
+
+test('public guide artwork is available without exposing app code or private workspace',async()=>{
+  for(const name of ['critic','score','synth','match']){
+    const response=await frontdoor.fetch(req('/assets/orb-'+name+'.jpg','GET',undefined,null),env);
+    assert.equal(response.status,200);
+  }
+  assert.equal((await frontdoor.fetch(req('/app/index-page.js','GET',undefined,null),env)).status,401);
+  assert.equal((await frontdoor.fetch(req('/workspace.html','GET',undefined,null),env)).status,303);
+});

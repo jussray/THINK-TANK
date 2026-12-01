@@ -676,6 +676,24 @@ body:has(.tt-theme-toggle:checked) .card{background:rgba(250,242,226,.83);}
 #truth { background:var(--guides-bg); border:1px solid var(--edge-soft); border-radius:18px; margin-block:24px; padding:26px; }
 #truth p { margin-top:12px; }
 #truth a { text-decoration:underline; }
+
+/* Public marketing only: four role illustrations, never private app panels. */
+.public-guides{padding-block:12px 0}
+.public-guides-in{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:12px;padding:16px;border:1px solid var(--edge);border-radius:20px;background:var(--guides-bg);backdrop-filter:blur(12px)}
+.public-guides-intro{padding:12px;align-self:center;min-width:0}
+.public-guides-intro h2{font-size:clamp(25px,2.5vw,38px);line-height:1.12;margin:14px 0}
+.public-guides-intro p:not(.eyebrow){color:var(--ink-dim);line-height:1.55}
+.public-guides-intro a{display:inline-flex;align-items:center;min-height:44px;color:var(--violet-soft)}
+.public-guide{min-width:0;text-align:center;border:1px solid var(--edge);border-radius:14px;padding:12px;background:var(--guide-bg);overflow:hidden}
+.public-guide img{width:min(100%,130px);height:auto;aspect-ratio:1;border-radius:50%;object-fit:cover;box-shadow:0 0 24px #b98cff42}
+.public-guide h3{font-family:var(--display,Georgia);font-size:18px;margin:12px 0 6px}
+.public-guide p{font-size:13px;line-height:1.45;color:var(--ink-dim);margin:0}
+@media(max-width:1000px){.public-guides-in{grid-template-columns:repeat(2,minmax(0,1fr))}.public-guides-intro{grid-column:1/-1}}
+@media(max-width:380px){.public-guides-in{gap:8px;padding:10px}.public-guide{padding:8px}}
+@media(prefers-reduced-motion:no-preference){.public-guide img{animation:tt-public-orb 7s ease-in-out infinite}.public-guide:nth-child(3) img{animation-delay:-1.7s}.public-guide:nth-child(4) img{animation-delay:-3.4s}.public-guide:nth-child(5) img{animation-delay:-5.1s}}
+@keyframes tt-public-orb{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.035);opacity:1}}
+@media(prefers-reduced-transparency:reduce){.public-guides-in{backdrop-filter:none;background:var(--panel)}}
+
 </style>
 
 </head>
@@ -693,6 +711,7 @@ body:has(.tt-theme-toggle:checked) .card{background:rgba(250,242,226,.83);}
     </div>
     <div class="nav-links">
       <a href="./landing.html" class="on" data-nav="top">Home</a>
+      <a href="#perspectives" data-nav="perspectives">Guides</a>
       <a href="#truth" data-nav="truth">About</a>
     </div>
     <div class="nav-tools">
@@ -723,6 +742,16 @@ body:has(.tt-theme-toggle:checked) .card{background:rgba(250,242,226,.83);}
     </div>
   </div>
 </header>
+
+<section class="shell gutter public-guides" id="perspectives" aria-labelledby="perspectives-title">
+  <div class="public-guides-in">
+   <div class="public-guides-intro"><p class="eyebrow">Meet your four guides</p><h2 id="perspectives-title">Four perspectives.<br>A stronger idea.</h2><p>Structured, deterministic feedback helps you challenge an idea before making decisions.</p><a href="./create-account.html">Start exploring →</a></div>
+    <article class="public-guide" data-role="critic"><img src="assets/orb-critic.jpg" alt="" width="240" height="240" decoding="async"><h3>The Critic</h3><p>Challenges assumptions and finds blind spots.</p></article>
+    <article class="public-guide" data-role="score"><img src="assets/orb-score.jpg" alt="" width="240" height="240" decoding="async"><h3>The Scorecard</h3><p>Evaluates a fixed first-pass rubric.</p></article>
+    <article class="public-guide" data-role="synth"><img src="assets/orb-synth.jpg" alt="" width="240" height="240" decoding="async"><h3>The Synthesizer</h3><p>Connects answers into an Idea Record.</p></article>
+    <article class="public-guide" data-role="match"><img src="assets/orb-match.jpg" alt="" width="240" height="240" decoding="async"><h3>The Matchmaker</h3><p>Identifies strategic patterns to test.</p></article>
+  </div>
+</section>
 
 <main class="shell gutter truth" id="truth">
   <h2>A space for bold ideas.</h2>

@@ -108,3 +108,13 @@ test('public portal shares one fixed landscape across desktop and mobile', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await page.evaluate(() => getComputedStyle(document.body, '::after').animationName)).toBe('none');
 });
+
+test('public guide band shows four accurate role descriptions and account entry only',async({page})=>{
+  await page.goto('/landing.html');
+  await expect(page.locator('.public-guide')).toHaveCount(4);
+  for(const name of ['The Critic','The Scorecard','The Synthesizer','The Matchmaker'])await expect(page.locator('.public-guide').getByRole('heading',{name})).toBeVisible();
+  await expect(page.locator('#perspectives')).toContainText('deterministic feedback');
+  await expect(page.locator('#perspectives a')).toHaveAttribute('href','./create-account.html');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  expect(await page.locator('.public-guide img').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+});

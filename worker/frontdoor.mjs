@@ -2,7 +2,7 @@ import { api } from './secure-api.mjs';
 // Only the marketing entrance and account entry are anonymous. All other assets require a verified account.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'none'; manifest-src 'none'";
 const PUBLIC_PAGES = new Set(['/', '/landing', '/landing.html', '/signin', '/signin.html', '/create-account', '/create-account.html']);
-const PUBLIC_FILES = new Set(['/robots.txt', '/sitemap.xml', '/version.json', '/assets/hero-scene.jpg', '/assets/think-tank-hero-scene.webp', '/assets/auth.css', '/assets/motion.css', '/assets/motion.js', '/assets/auth-entry.js']);
+const PUBLIC_FILES = new Set(['/robots.txt', '/sitemap.xml', '/version.json', '/assets/hero-scene.jpg', '/assets/think-tank-hero-scene.webp', '/assets/orb-critic.jpg', '/assets/orb-score.jpg', '/assets/orb-synth.jpg', '/assets/orb-match.jpg', '/assets/auth.css', '/assets/motion.css', '/assets/motion.js', '/assets/auth-entry.js']);
 function sessionCookies(headers, source) {
   const values = typeof source.getSetCookie === 'function' ? source.getSetCookie() :
     typeof source.getAll === 'function' ? source.getAll('Set-Cookie') : (source.get('Set-Cookie') || '').split(/,\s*(?=__Host-tt_)/).filter(Boolean);
