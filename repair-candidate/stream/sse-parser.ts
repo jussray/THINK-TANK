@@ -32,7 +32,7 @@ export class SSEParser {
     for (const block of completed.split('\n\n')) {
       if (!block) continue
       const dataLines = block.split('\n')
-        .filter(line => line.startsWith('data:'))
+        .filter(line => line === 'data' || line.startsWith('data:'))
         .map(line => line.slice(5).replace(/^ /, ''))
       if (dataLines.length) frames.push({ data: dataLines.join('\n') })
     }
