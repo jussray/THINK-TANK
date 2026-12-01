@@ -84,3 +84,36 @@ body > header,body > main,body > footer{position:relative;z-index:1}
 @media(prefers-reduced-transparency:reduce){
   .panel-art{background:#17102c;}
 }
+
+
+/* Cinematic interaction polish; preserve approved art and real controls. */
+.field textarea:focus-visible,.field input:focus-visible,.btn:focus-visible,
+.result-tab:focus-visible,.starter-chip:focus-visible{
+  outline:2px solid #d8bdff;outline-offset:3px;
+}
+.result-tab{min-height:44px}
+.hub-item{
+  min-width:0;
+  background:linear-gradient(125deg,rgba(39,26,65,.92),rgba(16,14,34,.94));
+  border-color:rgba(189,151,246,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 24px rgba(3,2,12,.24);
+}
+@media(prefers-reduced-motion:no-preference){
+  .result-panel:not(.hidden){animation:tt-result-enter .24s cubic-bezier(.2,.7,.2,1) both}
+  .hub-item,.rolecard,.result-tab{transition:border-color .24s ease,box-shadow .24s ease,background-color .24s ease}
+  .progress-fill{transition:width .38s cubic-bezier(.2,.7,.2,1)}
+}
+@keyframes tt-result-enter{
+  from{opacity:.72;transform:translateY(5px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(hover:hover) and (pointer:fine){
+  .hub-item:hover,.rolecard:hover{border-color:rgba(208,173,255,.62);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 12px 30px rgba(5,2,18,.36)}
+  .result-tab:hover{border-color:#b98cff}
+}
+@media(prefers-reduced-motion:reduce){
+  .result-panel:not(.hidden){animation:none;transform:none;opacity:1}
+}
+@media(prefers-reduced-transparency:reduce){
+  .hub-item{background:#17102c}
+}
