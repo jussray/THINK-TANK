@@ -181,3 +181,11 @@ See [`docs/BUYER_TRANSFER.md`](docs/BUYER_TRANSFER.md) for the transfer boundary
 ## Project sovereignty
 
 Read [`docs/PROJECT_SOVEREIGNTY.md`](docs/PROJECT_SOVEREIGNTY.md). External providers are adapters, not product identity. Critical state must keep a project-owned recovery/export path.
+
+## Firecrawl market research — disabled pilot
+
+The PR adds a same-origin `POST /api/research/market` Worker route. It requires a verified account session, a server-configured owner allowlist, explicit consent and an enumerated public topic (`retail`, `education`, `productivity`, `entertainment` or `accessibility`). Private idea text is not accepted. A SQLite Durable Object reserves one global attempt per UTC day before the provider call; this is not a per-user credit ledger. Returned candidates are untrusted, `UNKNOWN`, non-authorizing and do not mutate the Idea Record.
+
+The front-door Worker configuration defaults `TT_FIRECRAWL_ENABLED` to `false`. Activation requires the server-held `FIRECRAWL_API_KEY`, server-configured `TT_FIRECRAWL_OWNER_IDS`, and the `FIRECRAWL_RESEARCH_BUDGET` Durable Object binding and migration. ChatGPT plugin authentication does not supply an application credential. Do not put credentials or account identifiers in source, browser storage or client requests. Keep the pilot disabled until authorized staging verification, approved budget, deployment readback and explicit activation approval. The production Worker inspection on 2026-12-01 returned no Firecrawl bindings or secret names.
+
+The dedicated provider CI runs the provider, research seam, budget pilot and front-door regression tests. On predecessor head `27fcaf09bbacf9697cf44bd6ddd8c0c3b0c3e809`, GitHub reported all four returned PR workflows successful, including the expanded provider contract. That receipt is historical after any head change and does not establish live execution, deployment or approval. Run the same contract against the new head before merge.
