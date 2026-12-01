@@ -196,3 +196,31 @@ test('market research route enforces origin, verified owner, consent and durable
     globalThis.fetch = originalFetch;
   }
 });
+
+test('credential-bearing Supabase requests reject redirects rather than follow them',async()=>{
+  const previous=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(raw,options={})=>{
+    calls.push({url:String(raw),redirect:options.redirect});
+    if(options.redirect==='error')throw new TypeError('redirect refused');
+    return Response.json({id:A,email_confirmed_at:'2026-01-01'});
+  };
+  try{
+    const response=await frontdoor.fetch(req('/api/auth/me'),env);
+    assert.equal(response.status,503);
+    assert.deepEqual(calls,[{url:env.SUPABASE_URL+'/auth/v1/user',redirect:'error'}]);
+    assert.equal(response.headers.get('set-cookie'),null);
+  }finally{globalThis.fetch=previous;}
+});
+
+test('research status exposes only the catalog to an authenticated configured owner',async()=>withMock(async({calls})=>{
+  const configured={...env,TT_FIRECRAWL_ENABLED:'true',TT_FIRECRAWL_OWNER_IDS:A,FIRECRAWL_API_KEY:'fixture-only',FIRECRAWL_RESEARCH_BUDGET:{idFromName:n=>n,get:()=>({fetch:async()=>{throw Error('status must not reserve');}})}};
+  const own=await frontdoor.fetch(req('/api/research/status'),configured);
+  assert.equal(own.status,200);
+  const status=await own.json();
+  assert.deepEqual(status,{enabled:true,topics:['retail','education','productivity','entertainment','accessibility'],requiresExplicitConsent:true});
+  assert.equal((await (await frontdoor.fetch(req('/api/research/status','GET',undefined,'goodB'),configured)).json()).enabled,false);
+  assert.equal((await (await frontdoor.fetch(req('/api/research/status'),{...configured,TT_FIRECRAWL_ENABLED:'false'})).json()).enabled,false);
+  assert.equal((await frontdoor.fetch(req('/api/research/status','GET',undefined,null),configured)).status,401);
+  assert.ok(calls.every(c=>c.path==='/auth/v1/user'));
+}));
