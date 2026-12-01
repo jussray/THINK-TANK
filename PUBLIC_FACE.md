@@ -19,9 +19,9 @@ A coherent interview record can improve an idea, but it does not convert assumpt
 
 ## Public CTA
 
-The canonical entry surface is `index.html`.
+The canonical public entry surface is `landing.html`.
 
-`landing.html` is a presentation surface only. It introduces the product and routes into `index.html`; it runs no deterministic role, stores nothing, and is covered by `tests/landing.spec.js`, which fails if it claims accounts, billing, team seats or API access. Which surface the public root serves was settled by founder ruling on 2026-10-25: the public root serves `landing.html`, and every artifact path is public product surface (see Live hostname roles, 2026-10-28).
+`landing.html` is a presentation surface only. It introduces the product and routes visitors to sign in or create an account. The November 30, 2026 founder directive supersedes the prior anonymous artifact policy: workspace access requires a verified account, including direct links and private app assets.
 
 Canonical source repository:
 
@@ -30,15 +30,7 @@ https://github.com/jussray/THINK-TANK
 ## Live hostname roles (2026-10-28)
 
 - Public entrance: `https://thinktank.jussco.company/`. The dedicated
-  Cloudflare Worker `think-tank-public-front-door` serves the complete
-  `_site` artifact — `landing.html` at the root, plus `signin.html`,
-  `create-account.html`, `index.html`, `workspace.html`, `/assets/*`,
-  `/app/*`, and `/version.json` — by forwarding each request to the
-  `think-tank` Worker through an internal Cloudflare service binding.
-  The artifact is served, never copied, so the public entrance cannot
-  drift from the deployed release. The front door applies the
-  production Content-Security-Policy (`script-src 'self'`) and security
-  headers at the edge.
+  Cloudflare Worker `think-tank-public-front-door` serves the approved public welcome and account entry assets anonymously. It gates all other artifact requests on a verified account session before forwarding to the `think-tank` Worker via the internal service binding. It applies CSP, private no-store and noindex headers where appropriate. Deployment remains to be verified.
 - Edge protection on the public hostname: Cloudflare Managed WAF rules
   enabled, Bot Fight Mode on, and a rate-limit rule (100 requests per
   10 seconds per visitor IP, then a 10-second block). Protection guards
@@ -57,7 +49,7 @@ https://github.com/jussray/THINK-TANK
   bindings, and redirect rules are managed in Cloudflare and must be
   verified separately from every Workers Builds deployment.
 
-Verified live on 2026-10-28: every hashed file served by the public
+Historical evidence, superseded as a policy by the November 30 directive. Verified live on 2026-10-28: every hashed file served by the public
 hostname matches the release manifest of `main` commit
 `02e2d68d79744dee24925fdebf6aaca71ad96069` (29/29 files, byte-for-byte);
 a real-browser walk passed the full journey on the public hostname
