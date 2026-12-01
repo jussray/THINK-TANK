@@ -131,3 +131,6 @@ body > header,body > main,body > footer{position:relative;z-index:1}
 .evidence-list{padding-left:20px;overflow-wrap:anywhere}
 .evidence-list li{margin:8px 0}
 @media(prefers-reduced-motion:no-preference){.milestone-list label{transition:border-color .2s ease,background-color .2s ease}}
+
+/* Keep the guided interview stable while a saved answer is being processed. */
+#answerBtn:disabled,#backBtn:disabled{opacity:.55;cursor:not-allowed}

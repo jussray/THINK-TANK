@@ -364,3 +364,23 @@ test('milestones and reported evidence persist across reload and export without 
   expect(payload.record.validationPlans[0].version).toBe(1);
   expect(payload.record.validationPlans[0].evidence[0].category).toBe('demand');
 });
+
+test('Back revises an earlier answer and preserves the later draft',async({page})=>{
+  await startInterview(page);
+  await answerInterview(page,DEFAULT_ANSWERS.slice(0,2));
+  await page.getByTestId('answer-input').fill(DEFAULT_ANSWERS[2]);
+  await page.locator('#backBtn').click();
+  await expect(page.locator('#sessionState')).toHaveText('QUESTION 2/4');
+  await expect(page.getByTestId('answer-input')).toHaveValue(DEFAULT_ANSWERS[1]);
+  await page.getByTestId('answer-input').fill('Revised alternative with more specific customer details.');
+  await page.getByTestId('submit-answer').click();
+  await expect(page.locator('#sessionState')).toHaveText('QUESTION 3/4');
+  await expect(page.getByTestId('answer-input')).toHaveValue(DEFAULT_ANSWERS[2]);
+  await page.getByTestId('submit-answer').click();
+  await answerInterview(page,DEFAULT_ANSWERS.slice(3));
+  const result=await downloadRecord(page);
+  expect(result.record.answers).toHaveLength(4);
+  expect(result.record.answers[1].answer).toContain('Revised alternative');
+  expect(result.record.answers[2].answer).toBe(DEFAULT_ANSWERS[2]);
+  expect(result.record.versions).toHaveLength(1);
+});

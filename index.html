@@ -62,8 +62,7 @@
 .result-number small{font:12px ui-monospace,monospace}.result-card-label{display:block;color:#cab1f9;font-weight:700;letter-spacing:.11em;font-size:11px;text-transform:uppercase;margin-bottom:12px}.results-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.results-grid .card{min-height:200px;padding:25px}
 .result-text{font-size:15px;line-height:1.75;color:#f1e9fb;white-space:pre-wrap;overflow-wrap:anywhere}
 .results-empty{border:1px solid #47375f;border-radius:18px;padding:35px;background:#1b1530;color:#d2c6e0}
-#answerBtn:disabled,#answerInput:disabled{display:none}
-#conversation .field:has(#answerInput:disabled){display:none}
+#conversation:has(#sessionState[data-complete]) .field{display:none}
 /* Increment 2: guided interview panel */
 .interview-progress{display:grid;gap:10px;margin-bottom:26px}
 .interview-progress-meta{font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:#cdb6ef}
@@ -150,7 +149,7 @@
     <p class="question-hint">Be as open and detailed as you like. There are no wrong answers.</p>
     <div class="field"><label for="answerInput">Your answer</label><div class="textarea-wrap"><textarea id="answerInput" maxlength="8000" placeholder="Type your answer…" data-testid="answer-input"></textarea><button type="button" class="mic-btn" id="micBtn" disabled aria-label="Voice input is not available in V0" title="Voice input is not available in V0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div><p class="voice-note">Voice input is not available in V0. Type your answer.</p></div>
     <div class="interview-actions"><button class="btn" id="backBtn" type="button" disabled aria-describedby="backNote">← Back</button><button class="btn" id="resetBtn" data-testid="new-idea">New idea</button><button class="btn primary" id="answerBtn" data-testid="submit-answer">Next <span aria-hidden="true">→</span></button></div><div id="resetConfirm" class="hidden reset-confirm" role="group" aria-labelledby="resetConfirmText"><p id="resetConfirmText">Start another idea? Your current Idea Record, answers, and versions will remain in My Ideas on this browser. Export JSON for an additional backup.</p><div class="interview-actions"><button class="btn" id="resetCancel" type="button">Keep it</button><button class="btn primary" id="resetDelete" type="button" data-testid="confirm-new-idea">Keep idea &amp; start new</button></div></div>
-    <p class="voice-note" id="backNote">Earlier answers are locked in V0, so Back is not available yet.</p>
+    <p class="voice-note" id="backNote">Review earlier answers before finishing. Submitted answers are saved in this browser.</p>
     <div class="micro-label history-label">Interview so far</div>
     <div class="transcript" id="transcript" data-testid="transcript" aria-live="polite"></div>
    </div>

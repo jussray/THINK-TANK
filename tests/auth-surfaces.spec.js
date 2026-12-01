@@ -71,3 +71,18 @@ test('public landing contains account entry, not signed-in navigation or app pan
   await expect(page.locator('a.ghost-btn')).toHaveAttribute('href', './signin.html');
   await expect(page.locator('a[href="./index.html"], a[href="./workspace.html"]')).toHaveCount(0);
 });
+
+test('password visibility is explicit, reversible and never submits credentials',async({page})=>{
+  await page.route('**/api/auth/me',route=>route.fulfill({status:401,json:{service:'think-tank-auth-v1',error:'Sign in required'}}));
+  let requests=0;
+  await page.route('**/api/auth/login',route=>{requests++;return route.fulfill({status:400,json:{error:'Unexpected'}})});
+  await page.goto('/signin.html');
+  const password=page.locator('#password');
+  await expect(password).toBeEnabled();
+  await password.fill('synthetic-test-password');
+  await page.getByRole('button',{name:'Show password'}).click();
+  await expect(password).toHaveAttribute('type','text');
+  await page.getByRole('button',{name:'Hide password'}).click();
+  await expect(password).toHaveAttribute('type','password');
+  expect(requests).toBe(0);
+});

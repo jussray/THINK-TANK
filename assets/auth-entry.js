@@ -8,6 +8,9 @@
   const password = form.querySelector('#password');
   const confirmPassword = form.querySelector('#confirm');
   const submit = form.querySelector('button[type="submit"]');
+  const toggles = [...form.querySelectorAll('[data-password-toggle]')];
+  function hidePasswords(){for(const toggle of toggles){const input=document.getElementById(toggle.dataset.passwordToggle);input.type='password';toggle.setAttribute('aria-pressed','false');toggle.setAttribute('aria-label',input.id==='confirm'?'Show confirmation password':'Show password');}}
+  for(const toggle of toggles)toggle.addEventListener('click',()=>{const input=document.getElementById(toggle.dataset.passwordToggle);if(input.disabled)return;const show=input.type==='password';input.type=show?'text':'password';toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',(show?'Hide ':'Show ')+(input.id==='confirm'?'confirmation password':'password'));});
   const message = document.createElement('p');
   message.id = 'accountStatus';
   message.setAttribute('role', 'status');
@@ -19,6 +22,8 @@
   function enable(ready) {
     for (const input of [email, password, confirmPassword]) if (input) input.disabled = !ready;
     submit.disabled = !ready;
+    for(const toggle of toggles)toggle.disabled=!ready;
+    if(!ready)hidePasswords();
   }
   function say(text) { message.textContent = text; }
   async function api(path, body) {
@@ -62,6 +67,7 @@
       return say('Please confirm you understand private account data storage.');
     }
     submit.disabled = true;
+    hidePasswords();
     say('Checking your request…');
     try {
       const data = await api(signup ? '/api/auth/signup' : '/api/auth/login', { email: value, password: secret });

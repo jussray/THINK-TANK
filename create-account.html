@@ -60,7 +60,7 @@
 
   <section class="card" aria-labelledby="create-title" data-reveal="2" data-tilt>
     <p class="kicker">Join Think Tank</p>
-    <h2 id="create-title">Create your private account.</h2>
+    <h2 id="create-title">Create your account.</h2>
     <p class="sub" role="note">Registration activates only when secure account storage is available. Email and a verified password are required for cloud backups; role and name selections are decorative and do not grant privileges.</p>
 
     <!-- Credentials remain disabled until the same-origin account API verifies availability; workspace access requires verified sign-in. -->
@@ -107,23 +107,23 @@
         </span>
       </label>
 
-      <label class="field" for="password">
-        <span class="lbl visually-hidden">Password</span>
+      <div class="field">
+        <label class="lbl visually-hidden" for="password">Password</label>
         <span class="input">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
           <input id="password" type="password" autocomplete="new-password" placeholder="Password" disabled>
-          <svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </span>
-      </label>
+      </div>
 
-      <label class="field" for="confirm">
-        <span class="lbl visually-hidden">Confirm password</span>
+      <div class="field">
+        <label class="lbl visually-hidden" for="confirm">Confirm password</label>
         <span class="input">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
           <input id="confirm" type="password" autocomplete="new-password" placeholder="Confirm password" disabled>
-          <svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <button class="password-toggle" type="button" data-password-toggle="confirm" aria-label="Show confirmation password" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </span>
-      </label>
+      </div>
 
       <label class="check terms"><input type="checkbox" name="accountConsent"><span>I understand that account email and explicitly saved ideas are stored by the service, while unsynced ideas stay in this browser.</span></label>
 
