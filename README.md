@@ -26,7 +26,7 @@ The local interview records answers before computing the final assessment. If an
 
 The account API and private idea-vault code are present in `worker/secure-api.mjs`. The staged founder-only AI interview and synthesis gateway requires an authenticated owner, explicit consent, server-side model credentials, and the AI rate-limit binding. These are source implementations, not evidence of live account sessions, cross-device recovery, provider execution, or a production cost ceiling. Keep external AI disabled until the authorization and spend gates are satisfied. The local heuristic remains available without an external provider.
 
-The supplied December 1 design export is a design reference, not an executable production baseline. Keep the existing approved cinematic design contract and actual Idea Record workflow; do not substitute mock scores, sample companies, decorative controls, or the exported design runtime for working application behavior.
+The supplied December 1 design export is a design reference, not an executable production baseline. The functional prototype adds a version-bound validation checklist and founder-reported evidence notes to the existing Idea Record. Evidence coverage counts distinct categories, never modifies the heuristic score, and never claims independent verification. Prior assessment plans remain portable when pivoting. These source changes require exact-head tests and visual review. Keep the existing approved cinematic design contract and actual Idea Record workflow; do not substitute mock scores, sample companies, decorative controls, or the exported design runtime for working application behavior.
 
 ## Capability truth
 

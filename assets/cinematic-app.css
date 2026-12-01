@@ -117,3 +117,17 @@ body > header,body > main,body > footer{position:relative;z-index:1}
 @media(prefers-reduced-transparency:reduce){
   .hub-item{background:#17102c}
 }
+
+/* Version-bound validation checklist and evidence notes. */
+.build-tabs a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.milestone-list{display:grid;gap:8px;margin-top:12px}
+.milestone-list label{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 12px;border:1px solid rgba(188,151,246,.24);border-radius:10px;background:rgba(10,9,28,.52);overflow-wrap:anywhere}
+.milestone-list input{width:19px;height:19px;flex:none;accent-color:#b88df8}
+.milestone-list label:has(input:checked){border-color:#78dfca80}
+#evidenceForm{display:grid;gap:8px;margin-top:12px}
+#evidenceForm label{font-size:13px;color:#d7c5e8}
+#evidenceForm select,#evidenceForm textarea{width:100%;min-width:0;border:1px solid #79629c;border-radius:10px;background:#141126;color:#f3effa;padding:10px;font:inherit}
+#evidenceForm textarea{min-height:86px;resize:vertical}
+.evidence-list{padding-left:20px;overflow-wrap:anywhere}
+.evidence-list li{margin:8px 0}
+@media(prefers-reduced-motion:no-preference){.milestone-list label{transition:border-color .2s ease,background-color .2s ease}}

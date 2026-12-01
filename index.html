@@ -221,16 +221,32 @@
   <div class="panel-head"><span id="buildTitle">5 · BUILD YOUR IDEA</span><span id="buildStatus">No record</span></div>
   <div class="panel-body">
    <h3>Turn insight into action.</h3>
-   <p class="muted">Your Idea Record is saved in this browser. Plan, milestones, research, and people are not available in V0.</p>
+   <p class="muted">Your Idea Record is saved in this browser. Track milestones and founder-reported evidence for each assessment version. External research and partner matching remain unavailable.</p>
    <div class="card build-card"><div class="micro-label">Your Idea Record</div><div id="recordSummary" class="muted" data-testid="idea-record">No active record yet.</div></div>
    <div class="card build-card"><div class="micro-label">Your Scorecard</div><div id="scorecard" class="score muted" data-testid="scorecard">Complete the interview to score the idea.</div></div>
    <div class="card build-card"><div class="micro-label">Next strategic test</div><div id="nextTest" class="muted" data-testid="next-test">Complete the interview to get the next strategic test.</div></div>
-   <div class="build-tabs" role="group" aria-label="Build tabs">
-    <button type="button" class="build-tab" disabled title="Not available in V0">Plan</button>
-    <button type="button" class="build-tab" disabled title="Not available in V0">Milestones</button>
-    <button type="button" class="build-tab" disabled title="Not available in V0">Research</button>
-    <button type="button" class="build-tab" disabled title="Not available in V0">People</button>
-    <span class="build-tab is-active" aria-current="true">Versions</span>
+   <div class="build-tabs" role="group" aria-label="Build sections">
+    <a class="build-tab" href="#validationPlan">Milestones</a>
+    <a class="build-tab" href="#reportedEvidence">Evidence notes</a>
+    <a class="build-tab" href="#versions">Versions</a>
+   </div>
+   <div class="card build-card" id="validationPlan">
+    <div class="micro-label">Validation plan</div>
+    <p class="muted" id="milestoneProgress">Complete the interview to begin.</p>
+    <div id="milestoneList" class="milestone-list"></div>
+   </div>
+   <div class="card build-card" id="reportedEvidence">
+    <div class="micro-label">Founder-reported evidence</div>
+    <p class="muted" id="evidenceCoverage">0 of 4 categories reported</p>
+    <p class="muted">Coverage is not a viability score or independent verification.</p>
+    <form id="evidenceForm">
+     <label for="evidenceCategory">Category</label>
+     <select id="evidenceCategory" disabled><option value="demand">Demand</option><option value="feasibility">Feasibility</option><option value="competition">Competition</option><option value="resources">Resources</option></select>
+     <label for="evidenceNote">Evidence note</label>
+     <textarea id="evidenceNote" maxlength="2000" required disabled placeholder="Record an observation or a source to verify…"></textarea>
+     <button class="btn" id="evidenceAdd" type="submit" disabled>Add evidence note</button>
+    </form>
+    <ul id="evidenceList" class="evidence-list"></ul>
    </div>
    <div class="micro-label" style="margin-bottom:8px">Version history</div>
    <div id="versions" class="muted" data-testid="versions">No versions saved.</div>

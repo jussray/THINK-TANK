@@ -129,6 +129,7 @@
     if (!Array.isArray(record.versions) || record.versions.length > LIMITS.versions) fail('VALIDATION_ERROR', 'IdeaRecordV1.versions is invalid.');
     record.versions.forEach(validateIdeaVersionV1);
     if (record.workspace !== undefined) normalizeWorkspaceV1(record.workspace);
+    if (record.validationPlans !== undefined) normalizeValidationPlans(record.validationPlans, record.versions);
     return candidate;
   }
 
@@ -142,7 +143,7 @@
   // RangeError out of the clone.
   const IDEA_RECORD_FIELDS = Object.freeze([
     'schemaVersion', 'id', 'idea', 'status', 'createdAt', 'updatedAt',
-    'answers', 'modules', 'scorecard', 'critique', 'pattern', 'versions', 'workspace'
+    'answers', 'modules', 'scorecard', 'critique', 'pattern', 'versions', 'workspace', 'validationPlans'
   ]);
 
   function pickKnown(candidate, fields) {
@@ -165,8 +166,33 @@
     normalized.pattern ??= '';
     normalized.versions = Array.isArray(normalized.versions) ? normalized.versions.map(normalizeIdeaVersionV1) : normalized.versions;
     if (normalized.workspace !== undefined) normalized.workspace = normalizeWorkspaceV1(normalized.workspace);
+    if (normalized.validationPlans !== undefined) normalized.validationPlans = normalizeValidationPlans(normalized.validationPlans, normalized.versions);
     validateIdeaRecordV1(normalized);
     return normalized;
+  }
+
+  const EVIDENCE_CATEGORIES = Object.freeze(['demand','feasibility','competition','resources']);
+  const VALIDATION_MILESTONES = Object.freeze(['Validate the market opportunity','Define your MVP','Find potential partners','Build and test']);
+  function normalizeValidationPlans(input, versions) {
+    if (!Array.isArray(input) || input.length > LIMITS.versions || !Array.isArray(versions)) fail('VALIDATION_ERROR','Invalid validation plans.');
+    const validVersions = new Set(versions.map(v => v.version));
+    const seen = new Set();
+    let notes = 0;
+    return input.map(value => {
+      const plan = requireObject(value,'validation plan');
+      const version = requireNumber(plan.version,'plan version',{min:1,integer:true});
+      if (!validVersions.has(version) || seen.has(version)) fail('VALIDATION_ERROR','Unknown or duplicate plan version.');
+      seen.add(version);
+      if (!Array.isArray(plan.milestones) || plan.milestones.length !== VALIDATION_MILESTONES.length || !plan.milestones.every(x=>typeof x==='boolean')) fail('VALIDATION_ERROR','Invalid milestone state.');
+      if (!Array.isArray(plan.evidence) || (notes += plan.evidence.length) > 100) fail('VALIDATION_ERROR','Evidence note limit reached.');
+      const evidence = plan.evidence.map(value => {
+        const entry=requireObject(value,'evidence note');
+        const note=requireString(entry.note,'evidence note',{min:1,max:2000}).trim();
+        if(!note) fail('VALIDATION_ERROR','Evidence note is blank.');
+        return {category:requireEnum(entry.category,EVIDENCE_CATEGORIES,'evidence category'),note,createdAt:requireTimestamp(entry.createdAt,'evidence timestamp',{nullable:false})};
+      });
+      return {version,milestones:[...plan.milestones],evidence};
+    });
   }
 
   // Editable founder workspace state is attached to the portable Idea Record.
@@ -303,6 +329,8 @@
     SCHEMA,
     LIMITS,
     WORKSPACE_MODULES,
+    EVIDENCE_CATEGORIES,
+    VALIDATION_MILESTONES,
     WORKSPACE_SCHEMA,
     normalizeWorkspaceV1,
     ContractValidationError,

@@ -344,3 +344,23 @@ test('concurrent answer submissions record only one answer', async ({ page }) =>
   expect(payload.record.answers).toHaveLength(1);
   expect(payload.record.answers[0].answer).toBe(DEFAULT_ANSWERS[0]);
 });
+
+test('milestones and reported evidence persist across reload and export without changing heuristic score',async({page})=>{
+  await completeInterview(page);
+  const score=await page.locator('#resultScore').textContent();
+  const first=page.getByRole('checkbox',{name:'Validate the market opportunity'});
+  await first.check();
+  await expect(first).toBeChecked();
+  await page.locator('#evidenceCategory').selectOption('demand');
+  await page.locator('#evidenceNote').fill('Two founder-reported interviews; independently unverified.');
+  await page.getByRole('button',{name:'Add evidence note'}).click();
+  await expect(page.locator('#evidenceCoverage')).toContainText('1 of 4');
+  await expect(page.locator('#resultScore')).toHaveText(score);
+  await page.reload();
+  await expect(first).toBeChecked();
+  await expect(page.locator('#evidenceList')).toContainText('Two founder-reported interviews');
+  const payload=await downloadRecord(page);
+  expect(payload.record.validationPlans[0].milestones[0]).toBe(true);
+  expect(payload.record.validationPlans[0].version).toBe(1);
+  expect(payload.record.validationPlans[0].evidence[0].category).toBe('demand');
+});

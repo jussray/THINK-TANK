@@ -55,7 +55,8 @@ async function start(){
     createdAt:pivot?prior.createdAt:startedAt,updatedAt:startedAt,
     answers:[],modules:{},scorecard:null,critique:'',pattern:'',
     versions:pivot?[...prior.versions]:[],
-    ...(pivot&&prior.workspace?{workspace:prior.workspace}:{})
+    ...(pivot&&prior.workspace?{workspace:prior.workspace}:{}),
+    ...(pivot&&prior.validationPlans?{validationPlans:prior.validationPlans}:{})
   };
   showInterviewMode(true,idea);
   $('transcript').textContent='';
@@ -134,7 +135,51 @@ async function renderHub(r){
     list.appendChild(item);
   }
 }
-async function renderRecord(){const r=record||await load();renderVisualResults(r);await renderHub(r);$('buildStatus').textContent=r?(r.status==='complete'?'Saved · complete':'Saved · in progress'):'No record';$('nextTest').textContent=r&&r.status==='complete'&&r.pattern?r.pattern:'Complete the interview to get the next strategic test.';const summary=$('recordSummary');const score=$('scorecard');const versionsNode=$('versions');if(!r){summary.textContent='No active record yet.';score.textContent='Complete the interview to score the idea.';versionsNode.textContent='No versions saved.';return}summary.textContent='';appendText(summary,'strong',r.idea);summary.appendChild(document.createElement('br'));appendText(summary,'span',`${r.answers?.length||0}/${QUESTIONS.length} answers · ${r.status}`,'muted');score.textContent=r.scorecard?`Market ${r.scorecard.market}/10\nDifferentiation ${r.scorecard.differentiation}/10\nTiming ${r.scorecard.timing}/10\nOverall ${r.scorecard.total}/10`:'Awaiting completed interview.';const versions=Array.isArray(r.versions)?r.versions:[];versionsNode.textContent='';if(!versions.length){versionsNode.textContent='No versions saved.';return}[...versions].reverse().forEach(v=>appendText(versionsNode,'div',`v${v.version} · overall ${v.scorecard?.total ?? 'n/a'}/10`,'version'))}
+async function renderRecord(){const r=record||await load();renderVisualResults(r);renderValidationPlan(r);await renderHub(r);$('buildStatus').textContent=r?(r.status==='complete'?'Saved · complete':'Saved · in progress'):'No record';$('nextTest').textContent=r&&r.status==='complete'&&r.pattern?r.pattern:'Complete the interview to get the next strategic test.';const summary=$('recordSummary');const score=$('scorecard');const versionsNode=$('versions');if(!r){summary.textContent='No active record yet.';score.textContent='Complete the interview to score the idea.';versionsNode.textContent='No versions saved.';return}summary.textContent='';appendText(summary,'strong',r.idea);summary.appendChild(document.createElement('br'));appendText(summary,'span',`${r.answers?.length||0}/${QUESTIONS.length} answers · ${r.status}`,'muted');score.textContent=r.scorecard?`Market ${r.scorecard.market}/10\nDifferentiation ${r.scorecard.differentiation}/10\nTiming ${r.scorecard.timing}/10\nOverall ${r.scorecard.total}/10`:'Awaiting completed interview.';const versions=Array.isArray(r.versions)?r.versions:[];versionsNode.textContent='';if(!versions.length){versionsNode.textContent='No versions saved.';return}[...versions].reverse().forEach(v=>appendText(versionsNode,'div',`v${v.version} · overall ${v.scorecard?.total ?? 'n/a'}/10`,'version'))}
+let planPending=false;
+function currentPlan(r){
+  if(r?.status!=='complete'||!r.versions.length)return null;
+  const version=r.versions.at(-1).version;
+  return r.validationPlans?.find(p=>p.version===version)||{version,milestones:[false,false,false,false],evidence:[]};
+}
+function renderValidationPlan(r){
+  const p=currentPlan(r), list=$('milestoneList'), notes=$('evidenceList');
+  list.replaceChildren(); notes.replaceChildren();
+  $('evidenceCategory').disabled=$('evidenceNote').disabled=$('evidenceAdd').disabled=!p||planPending;
+  $('milestoneProgress').textContent=p?`Version ${p.version} · ${p.milestones.filter(Boolean).length} of 4 complete`:'Complete the interview to begin.';
+  $('evidenceCoverage').textContent=`${new Set(p?.evidence.map(e=>e.category)||[]).size} of 4 categories reported`;
+  if(!p)return;
+  ThinkTankContracts.VALIDATION_MILESTONES.forEach((name,index)=>{
+    const label=document.createElement('label'), input=document.createElement('input');
+    input.type='checkbox';input.checked=p.milestones[index];input.disabled=planPending;
+    label.append(input,document.createTextNode(name));list.append(label);
+    input.addEventListener('change',()=>void runCapability(C.IDEA_EDIT,()=>changePlan(r.id,p.version,old=>({...old,milestones:old.milestones.map((v,n)=>n===index?input.checked:v)}))));
+  });
+  p.evidence.forEach(e=>appendText(notes,'li',e.category+': '+e.note));
+}
+async function changePlan(id,version,change){
+  if(planPending)return;
+  planPending=true;
+  try{
+    const latest=await ideaStore.loadCurrent(), plan=currentPlan(latest);
+    if(latest?.id!==id||plan?.version!==version)throw Error('The active idea changed. Reopen it before editing.');
+    const updated=change(plan);
+    record=await ideaStore.saveCurrent({...latest,updatedAt:now(),validationPlans:[...(latest.validationPlans||[]).filter(p=>p.version!==version),updated]});
+    setPortabilityStatus('Validation plan saved in this browser.');
+  }finally{
+    planPending=false;
+    await renderRecord();
+  }
+}
+$('evidenceForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const p=currentPlan(record), note=$('evidenceNote').value.trim(), category=$('evidenceCategory').value;
+  if(!p||!note||planPending)return;
+  void runCapability(C.IDEA_EDIT,async()=>{
+    await changePlan(record.id,p.version,old=>({...old,evidence:[...old.evidence,{category,note,createdAt:now()}]}));
+    $('evidenceNote').value='';
+  });
+});
 async function exportRecord(){const current=record||await load();if(!current){setPortabilityStatus('Nothing to export yet. Complete or start an interview first.');return}const normalized=ThinkTankContracts.normalizeIdeaRecordV1(current);record=normalized;const payload={format:EXPORT_FORMAT,exportedAt:now(),record:normalized};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`think-tank-${normalized.id}.json`;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);setPortabilityStatus('Portable Idea Record exported.')}
 async function importRecordFile(file){if(!file)return;try{if(file.size>MAX_IMPORT_BYTES)throw new Error('File is too large.');const payload=JSON.parse(await file.text());if(payload?.format!==EXPORT_FORMAT)throw new Error('Unsupported export format.');const imported=ThinkTankContracts.normalizeIdeaRecordV1(payload.record);record=await ideaStore.saveCurrent(imported);await renderRecord();await resumeInterview(record);setPortabilityStatus(record.status==='interviewing'?`Imported and resumed Idea Record ${record.id}.`:`Imported Idea Record ${record.id}.`)}catch(error){setPortabilityStatus(`Import refused: ${errorMessage(error)}`)}finally{$('importInput').value=''}}
 async function boot(){try{await requireCapability(C.IDEA_READ);record=await load();await renderRecord();await resumeInterview(record)}catch(error){setPortabilityStatus(`Startup refused: ${errorMessage(error)}`)}}
