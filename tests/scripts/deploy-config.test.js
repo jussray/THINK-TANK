@@ -125,6 +125,6 @@ test('the Cloudflare deploy credentials are scoped to the credential and deploy 
   const jobEnv = src.match(/^    env:\n([\s\S]*?)^    steps:/m);
   assert.ok(jobEnv, 'deploy job env block must exist');
   assert.doesNotMatch(jobEnv[1], /CLOUDFLARE_(API_TOKEN|ACCOUNT_ID)/, 'job-level env would expose deploy credentials to npm install and tests');
-  const deployStep = src.slice(src.indexOf('- name: Deploy the gated _site artifact'));
+  const deployStep = src.slice(src.indexOf('- name: Deploy the selected Worker'));
   assert.match(deployStep, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
 });
