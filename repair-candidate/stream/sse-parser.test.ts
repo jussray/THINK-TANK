@@ -55,3 +55,27 @@ test('an incomplete trailing frame is discarded at end of stream', () => {
   const out = [...p.push(enc.encode('data: partial\n')), ...p.finish()]
   assert.deepEqual(datas(out), [])
 })
+
+test('data without a colon contributes an empty value, not an absent value', () => {
+  const p = new SSEParser()
+  assert.deepEqual(datas(p.push(enc.encode('data\n\ndata: first\ndata\ndata: last\n\n'))), ['', 'first\n\nlast'])
+})
+
+test('mixed newline styles and UTF-8 survive every two-chunk split and one-byte delivery', () => {
+  const bytes = enc.encode(': comment\r\ndata: héllo\r\rdata: second\r\n\r\ndata: last\n\n')
+  const expected = ['héllo', 'second', 'last']
+  for (let i = 0; i <= bytes.length; i++) {
+    const p = new SSEParser()
+    assert.deepEqual(datas([...p.push(bytes.subarray(0, i)), ...p.push(bytes.subarray(i)), ...p.finish()]), expected, 'split ' + i)
+  }
+  const p = new SSEParser()
+  const frames = Array.from(bytes, byte => p.push(Uint8Array.of(byte))).flat()
+  assert.deepEqual(datas([...frames, ...p.finish()]), expected)
+})
+
+test('a bare CR separator delivers a complete frame immediately without duplicating optional LF', () => {
+  const p = new SSEParser()
+  assert.deepEqual(datas(p.push(enc.encode('data: ready\r\r'))), ['ready'])
+  assert.deepEqual(datas(p.push(enc.encode('\ndata: next\r\r'))), ['next'])
+  assert.deepEqual(datas(p.finish()), [])
+})
