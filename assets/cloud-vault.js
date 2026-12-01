@@ -93,7 +93,16 @@
       aiResult.replaceChildren();
       const warning = document.createElement('p');
       warning.textContent = 'AI request not completed: ' + error.message;
-      aiResult.append(warning);
+      aiResult.append(warning,button('Check request receipt (no new AI call)',async()=>{
+        if(generation!==sessionGeneration)return;
+        try {
+          const {executionReceipt:r}=await call('/api/ai/receipt','POST',{ideaId,expectedRevision,action:operation});
+          if(generation!==sessionGeneration)return;
+          tell('Receipt '+r.id+': '+r.status+'. This does not recover the draft or prove provider billing.');
+        } catch (lookupError) {
+          if(generation===sessionGeneration)tell('Receipt lookup: '+lookupError.message+'. No AI retry was made.');
+        }
+      }));
       tell('AI request failed. Your saved ideas remain unchanged.');
     } finally {
       if (generation === sessionGeneration) {
