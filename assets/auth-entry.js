@@ -16,13 +16,6 @@
   message.textContent = 'Checking secure accounts…';
   form.before(message);
   submit.disabled = true;
-  const explore = document.createElement('a');
-  explore.href = './index.html';
-  explore.className = 'btn-primary btn-motion';
-  explore.textContent = 'Explore locally without an account';
-  explore.style.display = 'inline-block';
-  explore.style.marginTop = '10px';
-  form.after(explore);
   function enable(ready) {
     for (const input of [email, password, confirmPassword]) if (input) input.disabled = !ready;
     submit.disabled = !ready;
@@ -44,7 +37,7 @@
       const state = await response.json().catch(() => null);
       if (!state || state.service !== 'think-tank-auth-v1' || (response.status !== 200 && response.status !== 401)) throw Error('Unavailable');
       if (response.status === 200) {
-        say('You are already signed in. Open your workspace to save ideas to your private vault.');
+        window.location.assign('./workspace.html');
         submit.disabled = true;
         return;
       }
@@ -53,7 +46,7 @@
         'Use your verified account to access your private cloud vault.');
     } catch {
       enable(false);
-      say('Secure account service is not available. You may still explore locally; do not enter a password.');
+      say('Secure account service is not available. Workspace access is paused until it returns; do not enter a password.');
     }
   }
   form.setAttribute('method', 'post');
