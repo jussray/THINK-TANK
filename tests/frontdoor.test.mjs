@@ -123,3 +123,32 @@ test('oversized or malformed idea payload cannot write',async()=>withMock(async(
   assert.equal(malformed.status,400);
   assert.equal(rows.size,0);
 }));
+
+test('anonymous visitors can open welcome and account pages, but cannot fetch workspace or app code',async()=>{
+  for(const path of ['/','/landing.html','/signin.html','/create-account.html','/assets/auth-entry.js']) {
+    assert.equal((await frontdoor.fetch(req(path,'GET',undefined,null),env)).status,200,path);
+  }
+  for(const path of ['/index.html','/index','/app','/workspace','/workspace.html','/onboarding.html','/workspace/','/%77orkspace.html']) {
+    const r=await frontdoor.fetch(req(path,'GET',undefined,null),env);
+    assert.equal(r.status,303,path); assert.equal(r.headers.get('location'),'/signin.html');
+    assert.match(r.headers.get('cache-control'),/no-store/);
+  }
+  for(const path of ['/app/index-page.js','/assets/cloud-vault.js','/assets/cinematic-app.css']) {
+    const r=await frontdoor.fetch(req(path,'GET',undefined,null),env);
+    assert.equal(r.status,401,path);
+  }
+});
+test('workspace requires a verified session and cannot be cached or indexed',async()=>withMock(async()=>{
+  const good=await frontdoor.fetch(req('/workspace.html'),env);
+  assert.equal(good.status,200); assert.match(await good.text(),/workspace/);
+  assert.match(good.headers.get('cache-control'),/no-store/);
+  assert.match(good.headers.get('x-robots-tag'),/noindex/);
+  const bad=await frontdoor.fetch(req('/workspace.html','GET',undefined,'forged'),env);
+  assert.equal(bad.status,303);
+  const down=await frontdoor.fetch(req('/workspace.html'),{APP:env.APP});
+  assert.equal(down.status,503);
+}));
+test('workspace session refresh propagates rotated cookies',async()=>withMock(async()=>{
+  const r=await frontdoor.fetch(req('/workspace.html','GET',undefined,'expired',{Cookie:'__Host-tt_access=expired; __Host-tt_refresh=refreshA'}),env);
+  assert.equal(r.status,200); assert.match(r.headers.get('set-cookie'),/rotated/);
+}));
