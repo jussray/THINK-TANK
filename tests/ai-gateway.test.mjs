@@ -209,3 +209,19 @@ test('credential-shaped input is refused before any model call or budget reserva
     assert.equal(reservations,0);
   } finally {ideaRecord.answers[0].answer=original;}
 }));
+
+ test('owner can recover a receipt without another model call even when AI is disabled',async()=>fakeUpstream(async calls=>{
+  const configured=env();
+  const first=await frontdoor.fetch(request('/api/ai/interview',input),configured);
+  assert.equal(first.status,200);
+  const {executionReceipt}=await first.json();
+  const lookup={ideaId:IDEA,expectedRevision:2,action:'interview'};
+  const recovered=await frontdoor.fetch(request('/api/ai/receipt',lookup),{...configured,THINK_TANK_AI_ENABLED:'false'});
+  assert.equal(recovered.status,200);
+  assert.deepEqual((await recovered.json()).executionReceipt,executionReceipt);
+  assert.equal((await frontdoor.fetch(request('/api/ai/receipt',lookup,{user:'stranger'}),configured)).status,404);
+  assert.equal((await frontdoor.fetch(request('/api/ai/receipt',lookup,{user:null}),configured)).status,401);
+  assert.equal((await frontdoor.fetch(request('/api/ai/receipt',lookup,{origin:'https://attacker.example'}),configured)).status,403);
+  assert.equal((await frontdoor.fetch(request('/api/ai/receipt',{...lookup,expectedRevision:3}),configured)).status,404);
+  assert.equal(providerCalls(calls).length,1);
+}));
