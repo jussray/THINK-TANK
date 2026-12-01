@@ -1,5 +1,6 @@
 import '../app/contracts/runtime-contracts.js';
 import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
+import { receiptKey } from './ai-receipts.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
@@ -161,6 +162,27 @@ export async function api(request, env, pathname) {
         provider: 'Anthropic',
         source: 'selected-private-idea'
       }, 200, session.set);
+    }
+    // Recovery is owner-scoped and never calls a model or consumes a request allowance.
+    if (pathname === '/api/ai/receipt') {
+      if (method !== 'POST') return result({error:'Method not allowed'},405,session.set);
+      if (session.user.id !== env.THINK_TANK_AI_OWNER_USER_ID) return result({error:'Receipt not found'},404,session.set);
+      if (typeof env.AI_RECEIPTS?.idFromName !== 'function' || typeof env.AI_RECEIPTS?.get !== 'function') return result({error:'Receipt service unavailable'},503,session.set);
+      if (typeof body?.ideaId !== 'string' || !UUID.test(body.ideaId) ||
+          !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1 ||
+          !['interview','synthesize'].includes(body.action) ||
+          (body.answer !== undefined && (body.action !== 'interview' || typeof body.answer !== 'string' || !body.answer.trim() || body.answer.length > 8000))) {
+        return result({error:'Invalid receipt lookup'},400,session.set);
+      }
+      const key = await receiptKey(body.ideaId,body.expectedRevision,body.action,body.answer);
+      const ledger = env.AI_RECEIPTS.get(env.AI_RECEIPTS.idFromName(session.user.id));
+      const found = await ledger.fetch(new Request('https://internal.invalid/lookup',{method:'POST',body:JSON.stringify({key})}));
+      if (found.status === 404) return result({error:'Receipt not found'},404,session.set);
+      if (!found.ok) return result({error:'Receipt service unavailable'},503,session.set);
+      const r = await found.json();
+      if (!UUID.test(r?.id ?? '') || r.action !== body.action || r.revision !== body.expectedRevision ||
+          !['reserved','completed','uncertain'].includes(r.status)) return result({error:'Invalid receipt'},503,session.set);
+      return result({executionReceipt:{id:r.id,action:r.action,revision:r.revision,status:r.status,executionAuthority:false}},200,session.set);
     }
     if (pathname === '/api/ai/interview' || pathname === '/api/ai/synthesize') {
       if (method !== 'POST') return result({ error: 'Method not allowed' },405);
