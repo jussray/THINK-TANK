@@ -27,6 +27,12 @@ async function withMock(fn) {
     const user=access==='goodA'?A:access==='goodB'?B:null;
     calls.push({method:opt.method,path:url.pathname,access});
     if(url.pathname==='/auth/v1/user') return user?Response.json({id:user,email:'confirmed@example.test',email_confirmed_at:'2026-01-01'}):Response.json({error:'denied'},{status:401});
+    if(url.pathname==='/auth/v1/settings')return Response.json({external:{google:true,apple:false}});
+    if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='pkce'){
+      const payload=JSON.parse(opt.body);
+      if(payload.auth_code !== 'fixture-code' || !/^[A-Za-z0-9_-]{43}$/.test(payload.code_verifier))return Response.json({error:'invalid code'},{status:400});
+      return Response.json({access_token:'goodA',refresh_token:'refreshA',expires_in:1800});
+    }
     if(url.pathname==='/auth/v1/signup')return Response.json({id:A});
     if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='password'){
       if(opt.body?.includes('invalid@example.test'))return Response.json({error:'invalid'},{status:400});
@@ -192,3 +198,51 @@ test('credential-bearing Supabase requests reject redirects rather than follow t
     assert.equal(response.headers.get('set-cookie'),null);
   }finally{globalThis.fetch=previous;}
 });
+
+
+test('social providers fail closed and honor upstream provider settings', async()=>withMock(async({calls})=>{
+  const disabled=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),env);
+  assert.deepEqual(await disabled.json(),{providers:[]});
+  assert.equal(calls.length,0);
+  const active={...env,THINK_TANK_GOOGLE_AUTH_ENABLED:'true',THINK_TANK_APPLE_AUTH_ENABLED:'true'};
+  const available=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),active);
+  assert.deepEqual(await available.json(),{providers:['google']});
+  for(const body of [{provider:'apple',accountConsent:true},{provider:'google',accountConsent:false},{provider:'constructor',accountConsent:true}]){
+    const blocked=await frontdoor.fetch(req('/api/auth/oauth/start','POST',body,null),active);
+    assert.equal(blocked.status,400);
+    assert.equal(blocked.headers.get('set-cookie'),null);
+  }
+  const cross=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'google',accountConsent:true},null,{Origin:'https://evil.example'}),active);
+  assert.equal(cross.status,403);
+}));
+
+test('social PKCE callback exchanges only browser-bound codes and returns verified HttpOnly session',async()=>withMock(async({calls})=>{
+  const active={...env,THINK_TANK_GOOGLE_AUTH_ENABLED:'true'};
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'google',accountConsent:true},null),active);
+  assert.equal(started.status,200);
+  const redirect=new URL((await started.json()).url);
+  assert.equal(redirect.origin,env.SUPABASE_URL);
+  assert.equal(redirect.pathname,'/auth/v1/authorize');
+  assert.equal(redirect.searchParams.get('provider'),'google');
+  assert.equal(redirect.searchParams.get('redirect_to'),SITE+'/api/auth/oauth/callback');
+  assert.equal(redirect.searchParams.get('code_challenge_method'),'s256');
+  const cookie=started.headers.get('set-cookie');
+  assert.match(cookie,/Secure; HttpOnly; SameSite=Lax/);
+  const pending=cookie.split(';')[0];
+  const verifier=pending.split('.')[1];
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  assert.equal(redirect.searchParams.get('code_challenge'),Buffer.from(hash).toString('base64url'));
+  const missing=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null),active);
+  assert.equal(missing.status,303);
+  assert.equal(missing.headers.get('location'),'/signin.html?social=unavailable');
+  assert.equal(calls.filter(c=>c.path==='/auth/v1/token').length,0);
+  const invalid=await frontdoor.fetch(req('/api/auth/oauth/callback?code=bad','GET',undefined,null,{Cookie:pending}),active);
+  assert.equal(invalid.headers.get('location'),'/signin.html?social=unavailable');
+  assert.doesNotMatch(invalid.headers.get('set-cookie'),/__Host-tt_access/);
+  const ok=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+  assert.equal(ok.status,303);
+  assert.equal(ok.headers.get('location'),'/workspace.html');
+  assert.match(ok.headers.get('set-cookie'),/__Host-tt_access=goodA/);
+  assert.match(ok.headers.get('set-cookie'),/__Host-tt_oauth=; Path=\/; Max-Age=0/);
+  assert.equal(await ok.text(),'');
+}));

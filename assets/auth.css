@@ -1,9 +1,8 @@
 /* Shared surface for the sign-in and create-account pages, laid out to the
    founder's Think Tank mockups (2026-10-25 exact-match build): hero copy on
    the left, glass form card on the right, over the approved hero scene.
-   Per the founder's decision these pages are entry points to the workspace:
-   the primary and Google actions navigate to ./index.html and nothing typed
-   here is sent, transmitted or stored anywhere. */
+   Account controls are enabled only by the same-origin secure account API.
+   The separate local exploration route does not require credentials. */
 :root{
   --void:#0A0710;
   --edge:rgba(188,160,255,.16);
@@ -335,3 +334,34 @@ body:has(.tt-theme-toggle:checked) .avatar{
 @media(min-width:1100px){.main{grid-template-columns:minmax(0,1fr) minmax(0,540px);gap:clamp(36px,5vw,80px);padding-inline:clamp(32px,5vw,76px)}.card{max-width:540px;padding:clamp(28px,3vw,44px);border-color:rgba(196,166,251,.32)}.card h2{font-size:clamp(34px,3vw,46px)}}
 body:not(:has(.tt-theme-toggle:checked)) .btn-primary{background:linear-gradient(110deg,#c39aff,#b777f5);color:#201331}
 @media(prefers-reduced-transparency:reduce){.card{backdrop-filter:none;background:var(--void)}}
+
+/* Think Tank mobile onboarding — one cinematic portal, real account routes. */
+.tt-skip,.tt-local{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:999px;}
+.tt-skip{border:1px solid var(--edge);background:var(--input-bg);text-decoration:none;flex:none;}
+.tt-welcome-actions{display:grid;gap:12px;margin-top:18px;}
+.tt-welcome-actions .btn-primary{margin:0;}
+.tt-local{text-underline-offset:3px;text-align:center;}
+@media (max-width:760px){
+  body:has(#signin-form),body:has(#create-form),body.tt-welcome{min-height:100svh;}
+  .tt-welcome .top,body:has(#signin-form) .top,body:has(#create-form) .top{padding-top:max(12px,env(safe-area-inset-top,0px));}
+  .tt-welcome .main,body:has(#signin-form) .main,body:has(#create-form) .main{gap:18px;padding-bottom:max(24px,env(safe-area-inset-bottom,0px));}
+  .tt-welcome .top nav{display:none;}
+  .tt-welcome .hero-copy{padding-top:clamp(60px,18vh,170px);}
+  .tt-welcome .hero-copy h1{max-width:14ch;}
+  .tt-welcome .setup-steps{gap:12px;margin:16px 0;}
+  body:has(#signin-form) .hero-copy,body:has(#create-form) .hero-copy{display:none;}
+  body:has(#signin-form) .main,body:has(#create-form) .main{align-content:start;}
+  body:has(#signin-form) .card,body:has(#create-form) .card{margin-top:clamp(12px,5vh,48px);padding:24px 18px;}
+  body:has(#signin-form) .nav-tools,body:has(#create-form) .nav-tools{gap:2px;}
+  .input input{font-size:16px;}
+  .row{flex-wrap:wrap;}
+  .role{min-height:80px;}
+  .btn-primary,.btn-social,.tt-skip,.tt-local{min-height:48px;}
+}
+@media (max-width:360px){
+  body:has(#signin-form) .nav-tools .icon-btn,body:has(#create-form) .nav-tools .icon-btn{display:none;}
+  body:has(#signin-form) .card,body:has(#create-form) .card,.tt-welcome .card{padding-inline:14px;}
+}
+@media (prefers-reduced-motion:reduce){
+  .tt-welcome-actions a{transition:none;}
+}

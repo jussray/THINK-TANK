@@ -212,3 +212,20 @@ The AI gateway rejects credential-shaped text and oversized or malformed intervi
 The same-origin, authenticated founder-only `POST /api/ai/receipt` recovers the exact request's reserved, completed, or uncertain ledger state using its idea ID, revision, action and optional interview answer. It remains available when provider execution is disabled, never calls a model or reserves budget, and returns only non-authorizing receipt metadata. The vault offers a lookup after a failed or lost response. A missing receipt is not proof that a provider was never contacted; a completed receipt does not recover the draft or prove provider billing. No automatic retry is introduced. Focused ledger tests use in-memory storage; production Durable Object and authenticated browser proof remain separate gates.
 
 Supabase authentication and vault requests reject upstream redirects. The front-door regression fixture covers failure without forwarding an authenticated request to a different destination. This is source-level protection; no real credential or upstream redirect was used for the test fixture.
+
+
+### Think Tank social account entry
+
+Social sign-in is disabled by default. The public front-door Worker checks both an explicit `THINK_TANK_GOOGLE_AUTH_ENABLED=true` or `THINK_TANK_APPLE_AUTH_ENABLED=true` binding and the corresponding enabled provider in Supabase Auth settings. Configure the providers in the authorized Supabase project first; register its provider callback URL with Google/Apple and allow the exact application callback `https://thinktank.jussco.company/api/auth/oauth/callback` in Supabase URL configuration. Keep provider credentials in the provider/Supabase configuration, never in browser code. Review provider-specific requirements before activation.
+
+The Worker initiates PKCE via same-origin POST, stores the verifier in a ten-minute Secure HttpOnly cookie, exchanges the code server-side, and only creates existing session cookies after verified-user lookup. No tokens are returned to client JavaScript. Failed or unconfigured social entry leaves email account entry available; it never opens an anonymous workspace. Provider settings, a real controlled test account, and exact live deployment verification remain required before claiming social login works in production.
+
+
+### Public front-door release preflight
+
+The existing Workers Builds integration deploys the static origin from main, not the secure public front door. CI bundles the latter with Wrangler dry-run and never promotes it. The manual Access Boundary workflow also runs `scripts/verify-frontdoor-version.mjs` using the read-only Cloudflare token. It compares the 100% active version's reported bindings with current script settings and fails closed on missing, changed, split or unsupported configuration. This checks provider metadata, not actual authentication behavior. If the provider exposes inconsistent version metadata, resolve that discrepancy and verify the public API independently before promoting any front-door version. Never deploy the legacy redirect configuration or overwrite live bindings to silence the guard. Social providers remain disabled until their shared Supabase configuration and real controlled login are verified. The source and production deployment approvals are separate.
+
+
+### Code scanning release gate
+
+The CodeQL workflow scans JavaScript and TypeScript on pull requests targeting main and pushes to main, using pinned actions and scoped security-event upload permission. A successful scan and uploaded analysis are required evidence, not a substitute for reviewing reported alerts. GitHub's Governance ruleset remains unchanged. If repository default setup is already enabled, reconcile the scanning configuration through an authorized administrator before activating advanced setup; do not disable protection to merge.

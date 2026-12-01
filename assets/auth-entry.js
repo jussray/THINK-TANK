@@ -36,6 +36,49 @@
     if (!response.ok) throw new Error(data.error || 'Account operation was not accepted');
     return data;
   }
+  async function setupSocial() {
+    try {
+      const response = await fetch('/api/auth/providers', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!Array.isArray(data.providers)) return;
+      const providers = ['google', 'apple'].filter(p => data.providers.includes(p));
+      if (!providers.length) return;
+      const section = document.createElement('section');
+      section.setAttribute('aria-label', 'Social sign-in');
+      const divider = document.createElement('div');
+      divider.className = 'or';
+      divider.textContent = 'or continue with';
+      section.append(divider);
+      const note = document.createElement('p');
+      note.className = 'sub';
+      note.textContent = 'Continuing may create a private account. Your account email is stored; ideas stay local until you choose to save them.';
+      section.append(note);
+      for (const provider of providers) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn-social';
+        button.style.marginTop = '12px';
+        button.textContent = 'Continue with ' + (provider === 'google' ? 'Google' : 'Apple');
+        button.addEventListener('click', async () => {
+          if (signup && !form.querySelector('input[name="accountConsent"]')?.checked) {
+            return say('Please confirm you understand private account data storage.');
+          }
+          for (const item of section.querySelectorAll('button')) item.disabled = true;
+          try {
+            const started = await api('/api/auth/oauth/start', { provider, accountConsent: true });
+            const target = new URL(started.url);
+            if (target.protocol !== 'https:' || !/^[a-z0-9-]+\.supabase\.co$/.test(target.hostname) ||
+                target.pathname !== '/auth/v1/authorize') throw Error('Unexpected sign-in destination');
+            window.location.assign(target.href);
+          } catch { say('Social sign-in could not start. Try email sign-in instead.'); }
+          finally { for (const item of section.querySelectorAll('button')) item.disabled = false; }
+        });
+        section.append(button);
+      }
+      form.after(section);
+    } catch { /* Email account entry remains available. */ }
+  }
   async function initialize() {
     try {
       const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
@@ -49,6 +92,8 @@
       enable(true);
       say(signup ? 'Create your private account. You will need to verify your email before signing in.' :
         'Use your verified account to access your private cloud vault.');
+      if (new URLSearchParams(window.location.search).get('social') === 'unavailable') say('Social sign-in was not completed. Try again or use email.');
+      void setupSocial();
     } catch {
       enable(false);
       say('Secure account service is not available. Workspace access is paused until it returns; do not enter a password.');

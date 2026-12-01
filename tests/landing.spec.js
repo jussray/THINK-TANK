@@ -118,3 +118,16 @@ test('public guide band shows four accurate role descriptions and account entry 
   await page.emulateMedia({reducedMotion:'reduce'});
   expect(await page.locator('.public-guide img').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
 });
+
+test('private mobile onboarding offers authenticated interview and workspace routes', async ({ page }) => {
+  await page.setViewportSize({width: 320, height: 700});
+  await page.goto('/onboarding.html');
+  await expect(page.getByRole('heading', {level: 1})).toContainText('Where ideas become');
+  await expect(page.getByRole('link', {name: 'Skip to interview', exact: true})).toHaveAttribute('href', './index.html#start');
+  await expect(page.getByRole('link', {name: 'Open your workspace'})).toHaveAttribute('href', './workspace.html');
+  await expect(page.locator('main')).toContainText('A verified account is required');
+  await expect(page.getByTestId('continue-to-interview')).toHaveAttribute('href', './index.html#start');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.getByTestId('continue-to-interview').click();
+  await expect(page).toHaveURL(/index\.html#start$/);
+});

@@ -5,6 +5,25 @@ import { receiptKey } from './ai-receipts.mjs';
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
 const COOKIE_REFRESH = '__Host-tt_refresh';
+const COOKIE_OAUTH = '__Host-tt_oauth';
+const OAUTH_PROVIDERS = Object.freeze({ google: 'THINK_TANK_GOOGLE_AUTH_ENABLED', apple: 'THINK_TANK_APPLE_AUTH_ENABLED' });
+function providerEnabled(env, provider) {
+  return Object.hasOwn(OAUTH_PROVIDERS, provider) && env[OAUTH_PROVIDERS[provider]] === 'true';
+}
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function oauthRedirect(path, cookies = []) {
+  const headers = new Headers({ Location: path, 'Cache-Control': 'no-store, private', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
+  for (const value of cookies) headers.append('Set-Cookie', value);
+  return new Response(null, { status: 303, headers });
+}
+async function availableProviders(env) {
+  const enabled = Object.keys(OAUTH_PROVIDERS).filter(p => providerEnabled(env, p));
+  if (!enabled.length) return [];
+  const settings = await upstream(env, '/auth/v1/settings', 'GET');
+  return settings.ok ? enabled.filter(p => settings.body?.external?.[p] === true) : [];
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEFAULT_ORIGIN = 'https://thinktank.jussco.company';
 const MAX_BODY_BYTES = 1_000_000;
@@ -124,6 +143,42 @@ export async function api(request, env, pathname) {
     catch (error) { return result({ error: error.message === 'Payload too large' ? 'Payload too large' : 'Invalid JSON request' }, error.message === 'Payload too large' ? 413 : 400); }
   }
   try {
+    if (pathname === '/api/auth/providers' && method === 'GET') {
+      return result({ providers: await availableProviders(env) });
+    }
+    if (pathname === '/api/auth/oauth/start' && method === 'POST') {
+      const provider = body?.provider;
+      const origin = env.PUBLIC_ORIGIN || DEFAULT_ORIGIN;
+      if (new URL(request.url).origin !== origin || body?.accountConsent !== true ||
+          typeof provider !== 'string' || !(await availableProviders(env)).includes(provider)) {
+        return result({ error: 'Social sign-in is unavailable or consent is missing' }, 400);
+      }
+      const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+      const authorize = new URL(env.SUPABASE_URL + '/auth/v1/authorize');
+      authorize.searchParams.set('provider', provider);
+      authorize.searchParams.set('redirect_to', origin + '/api/auth/oauth/callback');
+      authorize.searchParams.set('code_challenge', challenge);
+      authorize.searchParams.set('code_challenge_method', 's256');
+      return result({ url: authorize.toString() }, 200, [cookie(COOKIE_OAUTH, provider + '.' + verifier, 600)]);
+    }
+    if (pathname === '/api/auth/oauth/callback' && method === 'GET') {
+      const clear = cookie(COOKIE_OAUTH, '', 0);
+      const fail = () => oauthRedirect('/signin.html?social=unavailable', [clear]);
+      const url = new URL(request.url);
+      const pending = (cookiesFor(request)[COOKIE_OAUTH] || '').split('.');
+      const [provider, verifier] = pending;
+      const code = url.searchParams.get('code');
+      if (url.origin !== (env.PUBLIC_ORIGIN || DEFAULT_ORIGIN) || pending.length !== 2 ||
+          !providerEnabled(env, provider) || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '') ||
+          !code || code.length > 1024 || url.searchParams.has('error')) return fail();
+      try {
+        const exchanged = await upstream(env, '/auth/v1/token?grant_type=pkce', 'POST', { auth_code: code, code_verifier: verifier });
+        if (!exchanged.ok || !exchanged.body?.access_token || !exchanged.body?.refresh_token ||
+            !(await verifiedUser(env, exchanged.body.access_token))) return fail();
+        return oauthRedirect('/workspace.html', [clear, ...sessionCookies(exchanged.body)]);
+      } catch { return fail(); }
+    }
     if (pathname === '/api/auth/signup' && method === 'POST') {
       const email = body?.email, password = body?.password;
       if (typeof email !== 'string' || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email) ||
