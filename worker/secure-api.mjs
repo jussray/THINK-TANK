@@ -74,7 +74,7 @@ async function upstream(env, path, method, data, bearer) {
   if (bearer) headers.Authorization = 'Bearer ' + bearer;
   if (path.startsWith('/rest/v1/') && ['POST', 'PATCH'].includes(method)) headers.Prefer = 'return=representation';
   const response = await fetch(env.SUPABASE_URL + path, {
-    method, headers, body: data === undefined ? undefined : JSON.stringify(data),
+    method, headers, redirect: 'error', body: data === undefined ? undefined : JSON.stringify(data),
     signal: AbortSignal.timeout(12000)
   });
   const text = await response.text();
