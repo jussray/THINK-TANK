@@ -188,3 +188,24 @@ test('exact revision request is reserved once and returns a non-authorizing rece
   assert.equal(duplicate.status,409);
   assert.equal(providerCalls(calls).length,1);
 }));
+
+test('credential-shaped input is refused before any model call or budget reservation',async()=>fakeUpstream(async calls=>{
+  let reservations=0;
+  const configured=env({AI_RECEIPTS:{idFromName:id=>id,get:()=>({fetch:async()=>{reservations++;throw Error('Unexpected reservation');}})}});
+  const original=ideaRecord.answers[0].answer;
+  try {
+    ideaRecord.answers[0].answer='password: synthetic-fixture-only';
+    for(const path of ['/api/ai/interview','/api/ai/synthesize']){
+      const result=await frontdoor.fetch(request(path,input),configured);
+      assert.equal(result.status,422);
+      assert.ok(!JSON.stringify(await result.json()).includes('synthetic-fixture-only'));
+    }
+    ideaRecord.answers[0].answer=original;
+    const result=await frontdoor.fetch(request('/api/ai/interview',{...input,answer:'Authorization: Bearer syntheticfixturetokenonly'}),configured);
+    assert.equal(result.status,422);
+    ideaRecord.answers[0].answer='x'.repeat(8001);
+    assert.equal((await frontdoor.fetch(request('/api/ai/interview',input),configured)).status,422);
+    assert.equal(providerCalls(calls).length,0);
+    assert.equal(reservations,0);
+  } finally {ideaRecord.answers[0].answer=original;}
+}));

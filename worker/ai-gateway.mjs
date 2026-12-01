@@ -28,6 +28,30 @@ function validRecord(row, id, userId) {
     record.answers.length<=50;
 }
 
+// Narrow disclosure preflight, not the canonical shared Sauce Guard.
+// Refuse rather than redact: the owner must review a new saved revision.
+const CREDENTIAL_PATTERNS=[
+  /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i,
+  /\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password|authorization)\s*[:=]\s*["']?\S+/i,
+  /\bBearer\s+[A-Za-z0-9._~+/-]{16,}/i,
+  /\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b/,
+  /\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/
+];
+function disclosureAllowed(record, answer) {
+  if(!Array.isArray(record.answers)||record.answers.length>40)return false;
+  const fields=[record.idea];
+  for(const entry of record.answers){
+    if(typeof entry?.question!=='string'||typeof entry?.answer!=='string'||entry.question.length>500||entry.answer.length>8000||!entry.question.trim()||!entry.answer.trim())return false;
+    fields.push(entry.question,entry.answer);
+  }
+  if(answer!==undefined)fields.push(answer);
+  let size=0;
+  for(const field of fields){
+    if(typeof field!=='string'||(size+=field.length)>32000||CREDENTIAL_PATTERNS.some(pattern=>pattern.test(field)))return false;
+  }
+  return true;
+}
+
 export async function handleAiAction({pathname,body,session,env,upstream,reply}) {
   if (!VALID_PATHS.has(pathname)) return reply({error:'Not found'},404);
   if (!session?.user?.id || !session.token) return reply({error:'Sign in required'},401);
@@ -69,6 +93,9 @@ export async function handleAiAction({pathname,body,session,env,upstream,reply})
   const row=fetched.body[0];
   if (!validRecord(row,body.ideaId,session.user.id)) return reply({error:'Idea not found'},404);
   if (row.revision!==body.expectedRevision) return reply({error:'Idea revision changed. Refresh and review before granting consent again.'},409,session.set);
+  if(!disclosureAllowed(row.record,pathname.endsWith('/interview')?body.answer:undefined)) {
+    return reply({error:'External disclosure refused. Review the saved idea for credentials or oversized input before requesting AI.'},422,session.set);
+  }
 
   // Per-user Cloudflare rate-limit binding: no configured budget gate = no AI.
   // This location-scoped limiter is NOT a guaranteed global spend ceiling.
