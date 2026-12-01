@@ -1,0 +1,32 @@
+// Configuration proof only; no user data or binding values are returned.
+export function inspectFrontdoorVersion({deployments,settings,version}){
+  const active=deployments?.[0]?.versions;
+  if(!Array.isArray(active)||active.length!==1||active[0].percentage!==100||
+    typeof active[0].version_id!=="string"||version?.id!==active[0].version_id)throw new Error("Active front-door deployment is split or version identity is unverified");
+  if(version.resources?.script_runtime?.compatibility_date!=="2026-10-16")throw new Error("Front-door compatibility date differs from checked-in configuration");
+  function index(bindings){
+    if(!Array.isArray(bindings))throw new Error("Binding metadata is unavailable");
+    const map=new Map();
+    for(const b of bindings){
+      if(typeof b?.name!=="string"||typeof b.type!=="string"||map.has(b.name))throw new Error("Invalid or duplicated binding metadata");
+      map.set(b.name,b);
+    }
+    return map;
+  }
+  const configured=index(settings?.bindings);
+  const deployed=index(version.resources?.bindings);
+  const app=configured.get("APP");
+  if(app?.type!=="service"||app.service!=="think-tank"||app.environment!=="production")throw new Error("Unexpected APP service target");
+  if(configured.get("PUBLIC_ORIGIN")?.text!=="https://thinktank.jussco.company"||
+    !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(configured.get("SUPABASE_URL")?.text||"")||
+    (configured.get("SUPABASE_PUBLISHABLE_KEY")?.text||"").length<20)throw new Error("Required account configuration is unavailable or malformed");
+  if(configured.size!==deployed.size)throw new Error("Current settings and active version expose different binding sets");
+  for(const [name,b] of configured){
+    const d=deployed.get(name);
+    if(!d||b.type!==d.type)throw new Error("Current settings and active version expose different binding sets");
+    if(b.type==="service"&&(b.service!==d.service||b.environment!==d.environment||b.entrypoint!==d.entrypoint))throw new Error("Active service binding differs");
+    if(b.type==="plain_text"&&(typeof b.text!=="string"||b.text!==d.text))throw new Error("Active text binding value cannot be verified");
+    if(!["service","plain_text"].includes(b.type))throw new Error("Binding type requires an explicit verification rule");
+  }
+  return {status:"configuration-consistent",activeVersion:version.id,bindingCount:configured.size};
+}
