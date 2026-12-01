@@ -12,45 +12,61 @@
   const store = new ThinkTankStores.LocalIdeaStore();
   region.append(message, tools, list);
   const tell = text => { message.textContent = text; };
-  let researchPending=false, researchGeneration=0;
+  let researchGeneration=0;
+  const pendingProviders=new Set();
   const researchRegion=document.createElement('section');
   researchRegion.className='card';
   researchRegion.hidden=true;
   region.append(researchRegion);
+  const researchProviders=[
+    {id:'firecrawl',label:'Firecrawl',status:'/api/research/status',run:'/api/research/market',topics:['retail','education','productivity','entertainment','accessibility']},
+    {id:'exa',label:'Exa',status:'/api/research/exa/status',run:'/api/research/exa',topics:['retail','education','productivity','accessibility']},
+  ];
   async function addResearch() {
     const generation=researchGeneration;
-    const capability=await call('/api/research/status').catch(()=>null);
-    if(generation!==researchGeneration||capability?.enabled!==true||capability.requiresExplicitConsent!==true)return;
-    const label=document.createElement('label');
-    label.textContent='Public market research topic ';
-    const select=document.createElement('select');
-    const topics=['retail','education','productivity','entertainment','accessibility'];
-    for(const topic of topics.filter(t=>Array.isArray(capability.topics)&&capability.topics.includes(t))){
-      const option=document.createElement('option');option.value=topic;option.textContent=topic;select.append(option);
+    const statuses=await Promise.all(researchProviders.map(async provider=>({
+      provider,capability:await call(provider.status).catch(()=>null)
+    })));
+    if(generation!==researchGeneration)return;
+    researchRegion.replaceChildren();
+    for(const {provider,capability} of statuses){
+      if(capability?.enabled!==true||capability.requiresExplicitConsent!==true)continue;
+      const topics=provider.topics.filter(t=>Array.isArray(capability.topics)&&capability.topics.includes(t));
+      if(!topics.length)continue;
+      const panel=document.createElement('section');
+      const heading=document.createElement('h3');
+      heading.textContent=provider.label+' public research';
+      const label=document.createElement('label');
+      label.textContent='Public market research topic ';
+      const select=document.createElement('select');
+      for(const topic of topics){
+        const option=document.createElement('option');option.value=topic;option.textContent=topic;select.append(option);
+      }
+      label.append(select);
+      const output=document.createElement('div');
+      output.setAttribute('aria-live','polite');
+      const run=button('Search '+provider.label+' public sources',async()=>{
+        if(pendingProviders.has(provider.id)||generation!==researchGeneration)return;
+        const topic=select.value;
+        if(!topics.includes(topic)||!confirm('Search a predefined public topic using '+provider.label+'? No saved idea or account information will be sent to the provider. This consumes the provider’s daily pilot attempt.'))return;
+        pendingProviders.add(provider.id);run.disabled=true;output.textContent='Searching public sources…';
+        try{
+          const data=await call(provider.run,'POST',{topic,consent:true});
+          if(generation!==researchGeneration)return;
+          if(data?.provider!==provider.id||data.authorizing!==false||data.ideaMutation!==false||!Array.isArray(data.sources)||
+            data.sources.some(source=>source?.provider!==provider.id||source.verificationState!=='UNKNOWN'||source.trust!=='UNTRUSTED'||typeof source.url!=='string'))throw Error('Unexpected research response');
+          output.replaceChildren();
+          const note=document.createElement('p');note.textContent='Unverified candidates · UNKNOWN · no idea changes saved';output.append(note);
+          for(const source of data.sources.slice(0,3)){
+            const item=document.createElement('p');item.textContent=String(source.title||'Public source')+' — '+source.url;output.append(item);
+          }
+          if(!data.sources.length){const empty=document.createElement('p');empty.textContent='No source candidates returned.';output.append(empty);}
+        }catch{if(generation===researchGeneration)output.textContent='Research not completed. No automatic retry.';}
+        finally{if(generation===researchGeneration){pendingProviders.delete(provider.id);run.disabled=false;}}
+      });
+      panel.append(heading,label,run,output);researchRegion.append(panel);
     }
-    if(!select.options.length)return;
-    label.append(select);
-    const output=document.createElement('div');
-    output.setAttribute('aria-live','polite');
-    const run=button('Search public market sources',async()=>{
-      if(researchPending||generation!==researchGeneration)return;
-      const topic=select.value;
-      if(!topics.includes(topic)||!confirm('Search a predefined public topic using Firecrawl? No saved idea or account information will be sent. This consumes the pilot’s daily attempt.'))return;
-      researchPending=true;run.disabled=true;output.textContent='Searching public sources…';
-      try{
-        const data=await call('/api/research/market','POST',{topic,consent:true});
-        if(generation!==researchGeneration)return;
-        if(data.authorizing!==false||data.ideaMutation!==false||!Array.isArray(data.sources))throw Error('Unexpected research response');
-        output.replaceChildren();
-        const note=document.createElement('p');note.textContent='Unverified candidates · UNKNOWN · no idea changes saved';output.append(note);
-        for(const source of data.sources.slice(0,3)){
-          const item=document.createElement('p');item.textContent=String(source.title||'Public source')+' — '+String(source.url||'');output.append(item);
-        }
-        if(!data.sources.length){const empty=document.createElement('p');empty.textContent='No source candidates returned.';output.append(empty);}
-      }catch(error){if(generation===researchGeneration)output.textContent='Research not completed: '+error.message+'. No automatic retry.';}
-      finally{if(generation===researchGeneration){researchPending=false;run.disabled=false;}}
-    });
-    researchRegion.replaceChildren(label,run,output);researchRegion.hidden=false;
+    researchRegion.hidden=researchRegion.children.length===0;
   }
   function button(label, onClick) {
     const el = document.createElement('button');
@@ -117,7 +133,7 @@
     if (!confirm('Sign out? Your browser still holds local ideas. Export a copy and clear browser data before sharing this device.')) return;
     try {
       await call('/api/auth/logout', 'POST', {});
-      researchGeneration++;researchPending=false;researchRegion.hidden=true;researchRegion.replaceChildren();
+      researchGeneration++;pendingProviders.clear();researchRegion.hidden=true;researchRegion.replaceChildren();
       tools.replaceChildren();
       list.replaceChildren();
       const link = document.createElement('a');

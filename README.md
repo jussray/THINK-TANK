@@ -201,3 +201,7 @@ The isolated `revival/ai/exa-research.mjs` adapter uses Exa's documented POST se
 ### Exa authenticated pilot route (disabled candidate)
 
 `GET /api/research/exa/status` is authenticated and returns only owner-eligible status and approved topics. `POST /api/research/exa` requires the verified session, same-origin JSON, a separately configured `TT_EXA_OWNER_IDS` allowlist, explicit consent, and a successful atomic reservation. The single-account pilot derives its owner scope from the verified account; no claimed tenant or identity is accepted from the browser or sent to Exa. It uses the existing budget Durable Object class with a distinct `global-exa-research-v1` object (one attempt/day globally), not the Firecrawl quota. `TT_EXA_ENABLED=false` is checked in; no API key or owner identifier is provided. This is not a general multi-tenant connector, UI integration, live verification, or authorization to enable the provider. Provider-specific credit approval and release proof remain required.
+
+### Exa private-vault UI candidate
+
+The signed-in cloud vault discovers Firecrawl and Exa independently through same-origin status endpoints. It renders only enabled provider controls with server-approved catalog topics, asks for explicit provider-specific confirmation, submits only topic and consent, rejects unexpected evidence, and clears research controls on sign-out. The UI does not enable a provider, store its results in idea records, retry failed paid requests, or expose credentials. DOM-fixture coverage is not live browser or production proof.
