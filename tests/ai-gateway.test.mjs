@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import frontdoor from '../worker/frontdoor.mjs';
+import { AiReceipts } from '../worker/ai-receipts.mjs';
+function receiptBinding(){const map=new Map();const storage={get:async k=>map.get(k),put:async(k,v)=>map.set(k,v),transaction:async fn=>fn(storage)};const object=new AiReceipts({storage});return {idFromName:id=>id,get:()=>object};}
 import { MODULE_NAMES } from '../revival/ai/synthesis-engine.mjs';
 
 const SITE='https://thinktank.jussco.company';
@@ -23,6 +25,7 @@ function env(extra={}) {
     THINK_TANK_AI_MODEL:'test-model',
     THINK_TANK_AI_OWNER_USER_ID:OWNER,
     AI_RATE_LIMIT:{limit:async()=>({success:true})},
+    AI_RECEIPTS:receiptBinding(), THINK_TANK_AI_DAILY_MAX:'5',
     APP:{fetch:async()=>new Response('public asset')},
     ...extra
   };
@@ -163,4 +166,25 @@ test('external disclosure requires consent to the exact saved revision',async()=
     assert.equal(stale.status,409);
   }
   assert.equal(providerCalls(calls).length,0);
+}));
+
+ test('missing durable budget blocks provider call and status',async()=>fakeUpstream(async calls=>{
+  const disabled=env({AI_RECEIPTS:undefined});
+  const response=await frontdoor.fetch(request('/api/ai/interview',input),disabled);
+  assert.equal(response.status,503);
+  const status=await frontdoor.fetch(new Request(SITE+'/api/ai/status',{headers:{Cookie:'__Host-tt_access=owner'}}),disabled);
+  assert.equal((await status.json()).enabled,false);
+  assert.equal(providerCalls(calls).length,0);
+}));
+test('exact revision request is reserved once and returns a non-authorizing receipt',async()=>fakeUpstream(async calls=>{
+  const configured=env();
+  const first=await frontdoor.fetch(request('/api/ai/interview',input),configured);
+  assert.equal(first.status,200);
+  const {executionReceipt}=await first.json();
+  assert.equal(executionReceipt.status,'completed');
+  assert.equal(executionReceipt.executionAuthority,false);
+  assert.equal(executionReceipt.revision,2);
+  const duplicate=await frontdoor.fetch(request('/api/ai/interview',input),configured);
+  assert.equal(duplicate.status,409);
+  assert.equal(providerCalls(calls).length,1);
 }));
