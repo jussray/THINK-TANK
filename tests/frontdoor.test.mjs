@@ -123,3 +123,76 @@ test('oversized or malformed idea payload cannot write',async()=>withMock(async(
   assert.equal(malformed.status,400);
   assert.equal(rows.size,0);
 }));
+
+ 
+test('market research route enforces origin, verified owner, consent and durable budget', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let claimed = false;
+  let reservations = 0;
+  const config = {
+    ...env,
+    TT_FIRECRAWL_ENABLED: 'true',
+    TT_FIRECRAWL_OWNER_IDS: A,
+    FIRECRAWL_API_KEY: 'fixture-only',
+    FIRECRAWL_RESEARCH_BUDGET: {
+      idFromName: name => name,
+      get: () => ({
+        fetch: async () => {
+          reservations++;
+          if (claimed) return new Response(null, {status:409});
+          claimed = true;
+          return Response.json({id:'market-research:'+new Date().toISOString().slice(0,10)}, {status:201});
+        }
+      })
+    }
+  };
+  globalThis.fetch = async (raw, options = {}) => {
+    const url = new URL(raw);
+    const headers = new Headers(options.headers);
+    if (url.origin === env.SUPABASE_URL && url.pathname === '/auth/v1/user') {
+      const token = headers.get('Authorization');
+      const id = token === 'Bearer goodA' ? A : token === 'Bearer goodB' ? B : null;
+      return id ? Response.json({id,email_confirmed_at:'2026-01-01'}) : Response.json({}, {status:401});
+    }
+    if (url.href === 'https://api.firecrawl.dev/v2/search') {
+      calls.push({body:JSON.parse(options.body),authorization:headers.get('Authorization')});
+      return Response.json({success:true,data:{web:[{url:'https://example.org/research',title:'Public source'}]}});
+    }
+    throw new Error('Unexpected upstream request');
+  };
+  try {
+    const path = '/api/research/market';
+    const input = {topic:'retail',consent:true};
+    const invoke = (body=input, token='goodA', settings=config, extra={}) =>
+      frontdoor.fetch(req(path,'POST',body,token,extra),settings);
+    assert.equal((await invoke(input,'goodA',config,{Origin:'https://evil.example'})).status,403);
+    assert.equal((await invoke(input,null)).status,401);
+    assert.equal((await invoke(input,'goodB')).status,403);
+    assert.equal((await invoke({...input,consent:false})).status,400);
+    assert.equal((await invoke({...input,idea:'Private idea'})).status,400);
+    assert.equal((await invoke(input,'goodA',{...config,TT_FIRECRAWL_ENABLED:'false'})).status,503);
+    assert.equal((await invoke(input,'goodA',{...config,FIRECRAWL_RESEARCH_BUDGET:undefined})).status,429);
+    assert.equal(reservations,0);
+    assert.equal(calls.length,0);
+
+    const response = await invoke();
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('Cache-Control'),/no-store/);
+    const output = await response.json();
+    assert.equal(output.authorizing,false);
+    assert.equal(output.ideaMutation,false);
+    assert.equal(output.sources[0].verificationState,'UNKNOWN');
+    assert.equal(output.sources[0].url,'https://example.org/research');
+    assert.doesNotMatch(JSON.stringify(output),/fixture-only|goodA|Private idea/);
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].body.query,'public retail market trends and industry statistics');
+    assert.equal(calls[0].body.limit,3);
+    assert.equal(calls[0].authorization,'Bearer fixture-only');
+    assert.equal((await invoke()).status,429);
+    assert.equal(calls.length,1);
+    assert.equal(reservations,2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
