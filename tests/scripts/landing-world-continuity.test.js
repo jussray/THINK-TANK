@@ -20,7 +20,10 @@ test('scene remains legible in day theme and still honors reduced motion', () =>
     'safe-area status strip must remain distinct from scene layer');
 });
 
-test('landing preserves the real onboarding route and production-truth notice', () => {
-  assert.match(html, /href="\.\/onboarding\.html"/);
+test('landing requires account entry and preserves the truth notice', () => {
+  assert.match(html, /href="\.\/create-account\.html"/);
+  assert.match(html, /href="\.\/signin\.html"/);
+  assert.doesNotMatch(html, /href="\.\/(?:onboarding|index|workspace)\.html/);
+  assert.doesNotMatch(html, /class="(?:card lift|guide-list|avatar)"/);
   assert.match(html, /id="truth"/);
 });

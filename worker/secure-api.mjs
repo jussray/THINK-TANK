@@ -1,3 +1,6 @@
+import '../app/contracts/runtime-contracts.js';
+import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
+import { receiptKey } from './ai-receipts.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
@@ -90,7 +93,7 @@ async function upstream(env, path, method, data, bearer) {
   if (bearer) headers.Authorization = 'Bearer ' + bearer;
   if (path.startsWith('/rest/v1/') && ['POST', 'PATCH'].includes(method)) headers.Prefer = 'return=representation';
   const response = await fetch(env.SUPABASE_URL + path, {
-    method, headers, body: data === undefined ? undefined : JSON.stringify(data),
+    method, headers, redirect: 'error', body: data === undefined ? undefined : JSON.stringify(data),
     signal: AbortSignal.timeout(12000)
   });
   const text = await response.text();
@@ -115,12 +118,16 @@ async function authenticate(request, env) {
   const user = await verifiedUser(env, refreshed.body.access_token);
   return user ? { user, token: refreshed.body.access_token, set: sessionCookies(refreshed.body) } : null;
 }
-function validIdea(body, id = null) {
+function validatedIdea(body, id = null) {
   const record = body?.record;
   if (!record || typeof record !== 'object' || Array.isArray(record) || record.schemaVersion !== 'IdeaRecordV1' ||
       typeof record.id !== 'string' || !UUID.test(record.id) || (id && id !== record.id) ||
-      typeof record.idea !== 'string' || !record.idea.trim() || record.idea.length > 4000) return false;
-  return true;
+      typeof record.idea !== 'string' || !record.idea.trim() || record.idea.length > 4000) return null;
+  try {
+    return globalThis.ThinkTankContracts.normalizeIdeaRecordV1(record);
+  } catch {
+    return null;
+  }
 }
 function safeMember(user) {
   return { userId: user.id, email: typeof user.email === 'string' ? user.email : null };
@@ -198,14 +205,53 @@ export async function api(request, env, pathname) {
     const session = await authenticate(request, env);
     if (!session) return result({ error: 'Sign in required', ...(pathname === '/api/auth/me' ? {service: 'think-tank-auth-v1'} : {}) }, 401, clearCookies());
     if (pathname === '/api/auth/me' && method === 'GET') return result({ service: 'think-tank-auth-v1', user: safeMember(session.user) }, 200, session.set);
+    if (pathname === '/api/ai/status' && method === 'GET') {
+      return result({
+        enabled: env.THINK_TANK_AI_ENABLED === 'true' &&
+          typeof env.THINK_TANK_AI_OWNER_USER_ID === 'string' &&
+          session.user.id === env.THINK_TANK_AI_OWNER_USER_ID &&
+          typeof env.ANTHROPIC_API_KEY === 'string' && Boolean(env.ANTHROPIC_API_KEY) &&
+          typeof env.THINK_TANK_AI_MODEL === 'string' && Boolean(env.THINK_TANK_AI_MODEL.trim()) &&
+          typeof env.AI_RATE_LIMIT?.limit === 'function' && aiLedgerReady(env),
+        requiresExplicitConsent: true,
+        provider: 'Anthropic',
+        source: 'selected-private-idea'
+      }, 200, session.set);
+    }
+    // Recovery is owner-scoped and never calls a model or consumes a request allowance.
+    if (pathname === '/api/ai/receipt') {
+      if (method !== 'POST') return result({error:'Method not allowed'},405,session.set);
+      if (session.user.id !== env.THINK_TANK_AI_OWNER_USER_ID) return result({error:'Receipt not found'},404,session.set);
+      if (typeof env.AI_RECEIPTS?.idFromName !== 'function' || typeof env.AI_RECEIPTS?.get !== 'function') return result({error:'Receipt service unavailable'},503,session.set);
+      if (typeof body?.ideaId !== 'string' || !UUID.test(body.ideaId) ||
+          !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1 ||
+          !['interview','synthesize'].includes(body.action) ||
+          (body.answer !== undefined && (body.action !== 'interview' || typeof body.answer !== 'string' || !body.answer.trim() || body.answer.length > 8000))) {
+        return result({error:'Invalid receipt lookup'},400,session.set);
+      }
+      const key = await receiptKey(body.ideaId,body.expectedRevision,body.action,body.answer);
+      const ledger = env.AI_RECEIPTS.get(env.AI_RECEIPTS.idFromName(session.user.id));
+      const found = await ledger.fetch(new Request('https://internal.invalid/lookup',{method:'POST',body:JSON.stringify({key})}));
+      if (found.status === 404) return result({error:'Receipt not found'},404,session.set);
+      if (!found.ok) return result({error:'Receipt service unavailable'},503,session.set);
+      const r = await found.json();
+      if (!UUID.test(r?.id ?? '') || r.action !== body.action || r.revision !== body.expectedRevision ||
+          !['reserved','completed','uncertain'].includes(r.status)) return result({error:'Invalid receipt'},503,session.set);
+      return result({executionReceipt:{id:r.id,action:r.action,revision:r.revision,status:r.status,executionAuthority:false}},200,session.set);
+    }
+    if (pathname === '/api/ai/interview' || pathname === '/api/ai/synthesize') {
+      if (method !== 'POST') return result({ error: 'Method not allowed' },405);
+      return await handleAiAction({ pathname, body, session, env, upstream, reply:result });
+    }
     if (pathname === '/api/ideas' && method === 'GET') {
       const where = new URLSearchParams({ select: 'id,title,revision,updated_at', owner_user_id: 'eq.' + session.user.id, order: 'updated_at.desc', limit: '100' });
       const got = await upstream(env, '/rest/v1/' + TABLE + '?' + where, 'GET', undefined, session.token);
       return got.ok && Array.isArray(got.body) ? result({ ideas: got.body }, 200, session.set) : result({ error: 'Idea vault unavailable' }, 503);
     }
     if (pathname === '/api/ideas' && method === 'POST') {
-      if (!validIdea(body)) return result({ error: 'Invalid IdeaRecordV1' }, 400);
-      const data = { id: body.record.id, owner_user_id: session.user.id, title: body.record.idea, record: body.record, revision: 1 };
+      const record = validatedIdea(body);
+      if (!record) return result({ error: 'Invalid IdeaRecordV1' }, 400, session.set);
+      const data = { id: record.id, owner_user_id: session.user.id, title: record.idea, record, revision: 1 };
       const got = await upstream(env, '/rest/v1/' + TABLE, 'POST', data, session.token);
       if (got.status === 409 || got.body?.code === '23505') return result({ error: 'Already stored; retrieve the current revision before updating' }, 409);
       if (!got.ok) return result({ error: 'Idea was not saved' }, 503);
@@ -220,10 +266,11 @@ export async function api(request, env, pathname) {
         return got.ok && Array.isArray(got.body) ? (got.body[0] ? result({ idea: got.body[0] }, 200, session.set) : result({ error: 'Not found' }, 404)) : result({ error: 'Idea vault unavailable' }, 503);
       }
       if (method === 'PUT') {
-        if (!validIdea(body, id) || !Number.isInteger(body.expectedRevision) || body.expectedRevision < 1) return result({ error: 'Invalid revision or IdeaRecordV1' }, 400);
+        const record = validatedIdea(body, id);
+        if (!record || !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1) return result({ error: 'Invalid revision or IdeaRecordV1' }, 400, session.set);
         const expected = body.expectedRevision;
         const query = new URLSearchParams({ id: 'eq.' + id, owner_user_id: 'eq.' + session.user.id, revision: 'eq.' + expected, select: 'id,revision' });
-        const got = await upstream(env, '/rest/v1/' + TABLE + '?' + query, 'PATCH', { record: body.record, title: body.record.idea, revision: expected + 1, updated_at: new Date().toISOString() }, session.token);
+        const got = await upstream(env, '/rest/v1/' + TABLE + '?' + query, 'PATCH', { record, title: record.idea, revision: expected + 1, updated_at: new Date().toISOString() }, session.token);
         return got.ok && Array.isArray(got.body) ? (got.body[0] ? result({ saved: true, revision: got.body[0].revision }, 200, session.set) : result({ error: 'Conflict or inaccessible idea; reload before saving' }, 409)) : result({ error: 'Idea was not saved' }, 503);
       }
     }

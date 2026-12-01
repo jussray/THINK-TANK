@@ -60,3 +60,15 @@ test('completed interview reveals source-grounded results and survives reload', 
   await expect(page.locator('#resultsLive')).toBeVisible();
   await expect(page.locator('#resultScore')).toContainText('/10');
 });
+
+test('cinematic polish retains mobile focus and reduced-motion support', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/');
+  expect(await page.locator('.rolecard .orb').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+  const input=page.getByTestId('idea-input');
+  await input.focus();
+  expect(await input.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
+  await expect(page.locator('.result-tab').first()).toHaveCSS('min-height','44px');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
+});

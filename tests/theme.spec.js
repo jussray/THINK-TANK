@@ -7,7 +7,7 @@ const { test, expect } = require('@playwright/test');
 // blocks), so it must work with JavaScript disabled; motion.js only
 // persists the choice.
 const PAGES = [
-  { path: '/landing.html', surface: '.guides-in' },
+  { path: '/landing.html', surface: '.truth' },
   { path: '/signin.html', surface: '.card' },
   { path: '/create-account.html', surface: '.card' },
 ];
@@ -58,4 +58,17 @@ test('day theme renders with JavaScript disabled (pure CSS mechanism)', async ({
   expect(await ink(page)).toBe('#2E2115');
   expect(await surfaceBg(page, '.card')).not.toBe(nightBg);
   await context.close();
+});
+
+test('theme choice survives navigation with reduced motion enabled', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/landing.html');
+  await page.locator('.theme-btn').click();
+  await expect(page.locator('.tt-theme-toggle')).toBeChecked();
+  await page.goto('/signin.html');
+  await expect(page.locator('.tt-theme-toggle')).toBeChecked();
+  expect(await ink(page)).toBe('#2E2115');
+  await page.locator('.theme-btn').click();
+  await page.reload();
+  await expect(page.locator('.tt-theme-toggle')).not.toBeChecked();
 });

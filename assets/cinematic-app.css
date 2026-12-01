@@ -84,3 +84,53 @@ body > header,body > main,body > footer{position:relative;z-index:1}
 @media(prefers-reduced-transparency:reduce){
   .panel-art{background:#17102c;}
 }
+
+
+/* Cinematic interaction polish; preserve approved art and real controls. */
+.field textarea:focus-visible,.field input:focus-visible,.btn:focus-visible,
+.result-tab:focus-visible,.starter-chip:focus-visible{
+  outline:2px solid #d8bdff;outline-offset:3px;
+}
+.result-tab{min-height:44px}
+.hub-item{
+  min-width:0;
+  background:linear-gradient(125deg,rgba(39,26,65,.92),rgba(16,14,34,.94));
+  border-color:rgba(189,151,246,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 24px rgba(3,2,12,.24);
+}
+@media(prefers-reduced-motion:no-preference){
+  .result-panel:not(.hidden){animation:tt-result-enter .24s cubic-bezier(.2,.7,.2,1) both}
+  .hub-item,.rolecard,.result-tab{transition:border-color .24s ease,box-shadow .24s ease,background-color .24s ease}
+  .progress-fill{transition:width .38s cubic-bezier(.2,.7,.2,1)}
+}
+@keyframes tt-result-enter{
+  from{opacity:.72;transform:translateY(5px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(hover:hover) and (pointer:fine){
+  .hub-item:hover,.rolecard:hover{border-color:rgba(208,173,255,.62);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 12px 30px rgba(5,2,18,.36)}
+  .result-tab:hover{border-color:#b98cff}
+}
+@media(prefers-reduced-motion:reduce){
+  .result-panel:not(.hidden){animation:none;transform:none;opacity:1}
+}
+@media(prefers-reduced-transparency:reduce){
+  .hub-item{background:#17102c}
+}
+
+/* Version-bound validation checklist and evidence notes. */
+.build-tabs a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.milestone-list{display:grid;gap:8px;margin-top:12px}
+.milestone-list label{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 12px;border:1px solid rgba(188,151,246,.24);border-radius:10px;background:rgba(10,9,28,.52);overflow-wrap:anywhere}
+.milestone-list input{width:19px;height:19px;flex:none;accent-color:#b88df8}
+.milestone-list label:has(input:checked){border-color:#78dfca80}
+#evidenceForm{display:grid;gap:8px;margin-top:12px}
+#evidenceForm label{font-size:13px;color:#d7c5e8}
+#evidenceForm select,#evidenceForm textarea{width:100%;min-width:0;border:1px solid #79629c;border-radius:10px;background:#141126;color:#f3effa;padding:10px;font:inherit}
+#evidenceForm textarea{min-height:86px;resize:vertical}
+.evidence-list{padding-left:20px;overflow-wrap:anywhere}
+.evidence-list li{margin:8px 0}
+@media(prefers-reduced-motion:no-preference){.milestone-list label{transition:border-color .2s ease,background-color .2s ease}}
+
+/* Keep the guided interview stable while a saved answer is being processed. */
+#answerBtn:disabled,#backBtn:disabled{opacity:.55;cursor:not-allowed}

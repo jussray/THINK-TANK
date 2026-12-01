@@ -78,3 +78,19 @@ test('inert V1 receipt contracts validate shape without creating product behavio
     hypothesis: 'People will value this.', question: 'What would prove or disprove it?', openMethod: 'Customer interviews'
   }));
 });
+
+test('validation plans are version-bound, portable and never verified evidence', () => {
+  const { normalizeIdeaRecordV1, ContractValidationError } = loadContracts();
+  const scorecard={market:5,differentiation:5,timing:5,total:5};
+  const record={schemaVersion:'IdeaRecordV1',id:'idea-1',idea:'Example',status:'complete',answers:[],versions:[
+    {schemaVersion:'IdeaVersionV1',version:1,createdAt:null,idea:'Example',scorecard,modules:{}}
+  ],validationPlans:[{version:1,milestones:[true,false,false,false],evidence:[{category:'demand',note:'Founder-reported interview',createdAt:'2026-12-01T00:00:00Z',verified:true}]}]};
+  const saved=normalizeIdeaRecordV1(record);
+  assert.equal(saved.validationPlans[0].milestones[0],true);
+  assert.equal(saved.validationPlans[0].evidence[0].note,'Founder-reported interview');
+  assert.equal(Object.hasOwn(saved.validationPlans[0].evidence[0],'verified'),false);
+  assert.equal(normalizeIdeaRecordV1(JSON.parse(JSON.stringify(saved))).validationPlans[0].version,1);
+  assert.throws(()=>normalizeIdeaRecordV1({...record,validationPlans:[{...record.validationPlans[0],version:2}]}),ContractValidationError);
+  assert.throws(()=>normalizeIdeaRecordV1({...record,validationPlans:[{...record.validationPlans[0],milestones:[1,false,false,false]}]}),ContractValidationError);
+  assert.throws(()=>normalizeIdeaRecordV1({...record,validationPlans:[record.validationPlans[0],record.validationPlans[0]]}),ContractValidationError);
+});

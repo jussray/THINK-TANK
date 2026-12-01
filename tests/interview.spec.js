@@ -304,3 +304,83 @@ test('a structurally valid import carrying a hostile capabilities table cannot e
   expect(outcome.canBill).toBe(false);
   expect(outcome.canAgent).toBe(false);
 });
+
+test('a recovered four-answer interview can finish exactly once without adding an answer', async ({ page }) => {
+  await startInterview(page);
+  await answerInterview(page, DEFAULT_ANSWERS.slice(0, 3));
+  const payload = await downloadRecord(page);
+  payload.record.answers.push({
+    question: 'What would make this hard to copy if it starts working?',
+    answer: DEFAULT_ANSWERS[3],
+    createdAt: new Date().toISOString()
+  });
+  await page.getByTestId('import-record').setInputFiles({
+    name: 'interrupted-final-answer.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator('#sessionState')).toHaveText('REVIEW REQUIRED');
+  await page.reload();
+  await expect(page.locator('#sessionState')).toHaveText('REVIEW REQUIRED');
+  await expect(page.getByTestId('answer-input')).toBeDisabled();
+  await expect(page.getByTestId('submit-answer')).toHaveText('Finish assessment');
+  await page.evaluate(async () => { await Promise.all([answer(), answer()]); });
+  await expect(page.locator('#sessionState')).toHaveText('COMPLETE');
+  const completed = await downloadRecord(page);
+  expect(completed.record.id).toBe(payload.record.id);
+  expect(completed.record.answers).toEqual(payload.record.answers);
+  expect(completed.record.versions).toHaveLength(1);
+  await page.reload();
+  const restored = await downloadRecord(page);
+  expect(restored.record.versions).toHaveLength(1);
+});
+
+test('concurrent answer submissions record only one answer', async ({ page }) => {
+  await startInterview(page);
+  await page.getByTestId('answer-input').fill(DEFAULT_ANSWERS[0]);
+  await page.evaluate(async () => { await Promise.all([answer(), answer()]); });
+  await expect(page.locator('#sessionState')).toHaveText('QUESTION 2/4');
+  const payload = await downloadRecord(page);
+  expect(payload.record.answers).toHaveLength(1);
+  expect(payload.record.answers[0].answer).toBe(DEFAULT_ANSWERS[0]);
+});
+
+test('milestones and reported evidence persist across reload and export without changing heuristic score',async({page})=>{
+  await completeInterview(page);
+  const score=await page.locator('#resultScore').textContent();
+  const first=page.getByRole('checkbox',{name:'Validate the market opportunity'});
+  await first.check();
+  await expect(first).toBeChecked();
+  await page.locator('#evidenceCategory').selectOption('demand');
+  await page.locator('#evidenceNote').fill('Two founder-reported interviews; independently unverified.');
+  await page.getByRole('button',{name:'Add evidence note'}).click();
+  await expect(page.locator('#evidenceCoverage')).toContainText('1 of 4');
+  await expect(page.locator('#resultScore')).toHaveText(score);
+  await page.reload();
+  await expect(first).toBeChecked();
+  await expect(page.locator('#evidenceList')).toContainText('Two founder-reported interviews');
+  const payload=await downloadRecord(page);
+  expect(payload.record.validationPlans[0].milestones[0]).toBe(true);
+  expect(payload.record.validationPlans[0].version).toBe(1);
+  expect(payload.record.validationPlans[0].evidence[0].category).toBe('demand');
+});
+
+test('Back revises an earlier answer and preserves the later draft',async({page})=>{
+  await startInterview(page);
+  await answerInterview(page,DEFAULT_ANSWERS.slice(0,2));
+  await page.getByTestId('answer-input').fill(DEFAULT_ANSWERS[2]);
+  await page.locator('#backBtn').click();
+  await expect(page.locator('#sessionState')).toHaveText('QUESTION 2/4');
+  await expect(page.getByTestId('answer-input')).toHaveValue(DEFAULT_ANSWERS[1]);
+  await page.getByTestId('answer-input').fill('Revised alternative with more specific customer details.');
+  await page.getByTestId('submit-answer').click();
+  await expect(page.locator('#sessionState')).toHaveText('QUESTION 3/4');
+  await expect(page.getByTestId('answer-input')).toHaveValue(DEFAULT_ANSWERS[2]);
+  await page.getByTestId('submit-answer').click();
+  await answerInterview(page,DEFAULT_ANSWERS.slice(3));
+  const result=await downloadRecord(page);
+  expect(result.record.answers).toHaveLength(4);
+  expect(result.record.answers[1].answer).toContain('Revised alternative');
+  expect(result.record.answers[2].answer).toBe(DEFAULT_ANSWERS[2]);
+  expect(result.record.versions).toHaveLength(1);
+});
