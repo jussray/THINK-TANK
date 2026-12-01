@@ -176,3 +176,19 @@ test('public guide artwork is available without exposing app code or private wor
   assert.equal((await frontdoor.fetch(req('/app/index-page.js','GET',undefined,null),env)).status,401);
   assert.equal((await frontdoor.fetch(req('/workspace.html','GET',undefined,null),env)).status,303);
 });
+
+test('credential-bearing Supabase requests reject redirects rather than follow them',async()=>{
+  const previous=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(raw,options={})=>{
+    calls.push({url:String(raw),redirect:options.redirect});
+    if(options.redirect==='error')throw new TypeError('redirect refused');
+    return Response.json({id:A,email_confirmed_at:'2026-01-01'});
+  };
+  try{
+    const response=await frontdoor.fetch(req('/api/auth/me'),env);
+    assert.equal(response.status,503);
+    assert.deepEqual(calls,[{url:env.SUPABASE_URL+'/auth/v1/user',redirect:'error'}]);
+    assert.equal(response.headers.get('set-cookie'),null);
+  }finally{globalThis.fetch=previous;}
+});
