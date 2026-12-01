@@ -39,6 +39,8 @@ jobs:
       - run: npm run check:storage-boundary
       - run: npm run check:domain-purity
       - run: npm run test:unit
+      - name: Bundle the secure public front door without publishing
+        run: npx --no-install wrangler deploy --dry-run --config wrangler.frontdoor.jsonc --outdir /tmp/think-tank-frontdoor-proof
       - run: npx playwright install --with-deps chromium
       - name: Source runtime Playwright
         run: npm run test:e2e
