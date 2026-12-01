@@ -7,7 +7,7 @@ const { test, expect } = require('@playwright/test');
 // blocks), so it must work with JavaScript disabled; motion.js only
 // persists the choice.
 const PAGES = [
-  { path: '/landing.html', surface: '.guides-in' },
+  { path: '/landing.html', surface: '.truth' },
   { path: '/signin.html', surface: '.card' },
   { path: '/create-account.html', surface: '.card' },
 ];
