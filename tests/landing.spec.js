@@ -12,7 +12,7 @@ test('landing surface renders and routes into the real product', async ({ page }
   await expect(start).toHaveAttribute('href', './onboarding.html');
   await start.click();
   await expect(page).toHaveURL(/onboarding\.html$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Give your idea');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Where ideas become');
   await expect(page.locator('[aria-current="step"]')).toHaveText('2. Get started');
   await page.getByTestId('continue-to-interview').click();
   await expect(page).toHaveURL(/index\.html#start$/);
@@ -114,4 +114,17 @@ test('public portal shares one fixed landscape across desktop and mobile', async
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await page.evaluate(() => getComputedStyle(document.body, '::after').animationName)).toBe('none');
+});
+
+test('mobile welcome offers working signup, sign-in and guest routes', async ({ page }) => {
+  await page.setViewportSize({width: 320, height: 700});
+  await page.goto('/onboarding.html');
+  await expect(page.getByRole('heading', {level: 1})).toContainText('Where ideas become');
+  await expect(page.getByRole('link', {name: 'Skip', exact: true})).toHaveAttribute('href', './index.html#start');
+  await expect(page.getByRole('link', {name: 'Get started →'})).toHaveAttribute('href', './create-account.html');
+  await expect(page.getByRole('link', {name: 'I already have an account'})).toHaveAttribute('href', './signin.html');
+  await expect(page.getByTestId('continue-to-interview')).toHaveAttribute('href', './index.html#start');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('link', {name: 'Get started →'}).click();
+  await expect(page).toHaveURL(/create-account\.html$/);
 });
