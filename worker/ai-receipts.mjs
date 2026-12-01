@@ -13,6 +13,7 @@ export class AiReceipts {
     const slot='receipt:'+body.key;
     return this.storage.transaction(async tx=>{
       const existing=await tx.get(slot);
+      if(path==='/lookup') return existing?Response.json(existing):new Response(null,{status:404});
       if(path==='/reserve'){
         if(!['interview','synthesize'].includes(body.action)||!Number.isSafeInteger(body.revision)||body.revision<1||!Number.isInteger(body.max)||body.max<1||body.max>100)return new Response(null,{status:400});
         if(existing)return new Response(null,{status:409});
