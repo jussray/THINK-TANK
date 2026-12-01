@@ -43,11 +43,12 @@
     }
     return data;
   }
-  async function useAi(ideaId, operation) {
+  async function useAi(ideaId, operation, expectedRevision) {
     if (!aiAvailable || aiPending) return;
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision<1) return tell('Refresh your vault before requesting AI.');
     const kind = operation === 'synthesize' ? 'a nine-module draft startup package' : 'one follow-up question';
     const agreed = confirm(
-      'Send this saved private idea and its interview answers to Anthropic to generate ' + kind +
+      'Send saved revision ' + expectedRevision + ' of this private idea and its interview answers to Anthropic to generate ' + kind +
       '? Your idea will be shared with an external AI provider for this request. ' +
       'The response will be a draft; Think Tank will not automatically publish or overwrite any work.'
     );
@@ -63,9 +64,10 @@
     aiResult.append(status);
     try {
       const data = await call('/api/ai/' + operation, 'POST', {
-        ideaId, externalAIConsent: true
+        ideaId, expectedRevision, externalAIConsent: true
       });
       if (generation !== sessionGeneration) return;
+      if (data.ideaId !== ideaId || data.sourceVaultRevision !== expectedRevision) throw new Error('AI response does not match the approved idea revision');
       aiResult.replaceChildren();
       const label = document.createElement('p');
       label.textContent = 'AI-generated draft · unverified · no changes saved';
@@ -123,8 +125,8 @@
         row.className = 'row';
         row.append(
           itemButton,
-          button('Ask AI a question', () => useAi(item.id, 'interview')),
-          button('Draft startup package', () => useAi(item.id, 'synthesize'))
+          button('Ask AI a question', () => useAi(item.id, 'interview', item.revision)),
+          button('Draft startup package', () => useAi(item.id, 'synthesize', item.revision))
         );
         list.append(row);
       } else {

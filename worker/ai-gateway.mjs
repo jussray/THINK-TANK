@@ -27,6 +27,7 @@ export async function handleAiAction({pathname,body,session,env,upstream,reply})
   if (!session?.user?.id || !session.token) return reply({error:'Sign in required'},401);
   if (body?.externalAIConsent!==true) return reply({error:'External AI consent required for this request'},403);
   if (typeof body.ideaId!=='string' || !UUID.test(body.ideaId)) return reply({error:'Invalid idea ID'},400);
+  if (!Number.isSafeInteger(body.expectedRevision) || body.expectedRevision<1) return reply({error:'Consent must identify a saved idea revision'},400,session.set);
   if (pathname==='/api/ai/interview' && (body.answer!==undefined &&
       (typeof body.answer!=='string' || body.answer.trim().length===0 || body.answer.length>8000))) {
     return reply({error:'Invalid interview answer'},400);
@@ -61,6 +62,7 @@ export async function handleAiAction({pathname,body,session,env,upstream,reply})
   if (!fetched.ok || !Array.isArray(fetched.body)) return reply({error:'Private idea vault unavailable'},503);
   const row=fetched.body[0];
   if (!validRecord(row,body.ideaId,session.user.id)) return reply({error:'Idea not found'},404);
+  if (row.revision!==body.expectedRevision) return reply({error:'Idea revision changed. Refresh and review before granting consent again.'},409,session.set);
 
   // Per-user Cloudflare rate-limit binding: no configured budget gate = no AI.
   // This location-scoped limiter is NOT a guaranteed global spend ceiling.

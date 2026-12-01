@@ -24,8 +24,8 @@ test('consent prompt blocks AI requests until accepted, and responses do not ove
   await page.route('**/api/ai/interview',async route=>{
     calls++;
     const request=route.request().postDataJSON();
-    expect(request).toEqual({ideaId:IDEA,externalAIConsent:true});
-    await route.fulfill({json:{ideaId:IDEA,question:'Who would pay for this first?',source:'provider-generated-unverified'}});
+    expect(request).toEqual({ideaId:IDEA,expectedRevision:2,externalAIConsent:true});
+    await route.fulfill({json:{ideaId:IDEA,question:'Who would pay for this first?',source:'provider-generated-unverified',sourceVaultRevision:2}});
   });
   await page.goto('/workspace.html');
   const ask=page.getByRole('button',{name:'Ask AI a question'});
@@ -52,7 +52,7 @@ test('sign out removes private AI drafts and ignores late responses',async({page
   const hold=new Promise(resolve=>{release=resolve});
   await page.route('**/api/ai/interview',async route=>{
     started(); await hold;
-    await route.fulfill({json:{ideaId:IDEA,question:'Private late response'}});
+    await route.fulfill({json:{ideaId:IDEA,question:'Private late response',sourceVaultRevision:2}});
   });
   await page.goto('/workspace.html');
   const ask=page.getByRole('button',{name:'Ask AI a question'});

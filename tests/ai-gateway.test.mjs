@@ -60,7 +60,7 @@ async function fakeUpstream(work) {
   };
   try {await work(outbound);} finally {globalThis.fetch=prev;}
 }
-const input={ideaId:IDEA,externalAIConsent:true};
+const input={ideaId:IDEA,expectedRevision:2,externalAIConsent:true};
 function providerCalls(outbound){return outbound.filter(x=>x.host==='api.anthropic.com')}
 
 test('no AI capability or provider request unless enabled and configured',async()=>fakeUpstream(async calls=>{
@@ -152,5 +152,15 @@ test('a rejected limiter remains inside the API error boundary with no model cal
   const body=await response.json();
   assert.ok(body.error);
   assert.ok(!JSON.stringify(body).includes('private fixture detail'));
+  assert.equal(providerCalls(calls).length,0);
+}));
+
+test('external disclosure requires consent to the exact saved revision',async()=>fakeUpstream(async calls=>{
+  for(const path of ['/api/ai/interview','/api/ai/synthesize']){
+    const missing=await frontdoor.fetch(request(path,{ideaId:IDEA,externalAIConsent:true}),env());
+    assert.equal(missing.status,400);
+    const stale=await frontdoor.fetch(request(path,{...input,expectedRevision:1}),env());
+    assert.equal(stale.status,409);
+  }
   assert.equal(providerCalls(calls).length,0);
 }));

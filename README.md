@@ -189,3 +189,10 @@ See [`docs/BUYER_TRANSFER.md`](docs/BUYER_TRANSFER.md) for the transfer boundary
 ## Project sovereignty
 
 Read [`docs/PROJECT_SOVEREIGNTY.md`](docs/PROJECT_SOVEREIGNTY.md). External providers are adapters, not product identity. Critical state must keep a project-owned recovery/export path.
+
+
+## Protected edge candidate adoption gate
+
+The separate December 1 edge candidate proposes ecosystem adapters, a disclosure filter, Access JWT verification, D1 durable jobs and signed receipts. Its reported 20 tests use synthetic providers and SQLite test doubles, not live service contracts or Cloudflare runtime proof. Keep the authenticated customer workspace and owner-only protected origin distinct. The candidate source must be inspected before adoption; do not substitute proposed endpoints for actual provider contracts or replace the current public front door. Review the canonical Sauce Guard and actual provider contracts, then stage the candidate in a separately approved Worker with isolated storage. Keep provider credentials server-side and integration disabled until reviewed contracts, consent, idempotency and runtime checks are confirmed.
+
+Existing external AI requests now require explicit consent bound to the exact saved vault revision. Stale or absent revision consent fails closed before a provider call; the UI refuses an AI response whose idea ID or source revision does not match the request. This is a bounded disclosure safeguard, not the full canonical Sauce Guard or durable ecosystem orchestration. Retention, cancellation, receipts, key rotation, monitoring and live readback remain adoption gates.
