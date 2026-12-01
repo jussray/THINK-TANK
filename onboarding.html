@@ -21,7 +21,7 @@
 .privacy-note{padding-top:18px;border-top:1px solid var(--edge)}
 </style>
 </head>
-<body>
+<body class="tt-welcome">
 <a class="skip-link" href="#setup">Skip to getting started</a>
 <div class="bg" aria-hidden="true"><img src="assets/hero-scene.jpg" alt=""></div>
 <header class="top gutter">
@@ -34,24 +34,29 @@
         <li>3. Idea workspace</li>
       </ol>
     </nav>
+    <a class="tt-skip" href="./index.html#start">Skip</a>
   </div>
 </header>
 <main class="main gutter" id="setup">
   <section class="hero-copy" aria-labelledby="setup-title">
-    <p class="kicker-line">Your curiosity. Your next step.</p>
-    <h1 id="setup-title">Give your idea <em>room to grow.</em></h1>
+    <p class="kicker-line">Ideas today. A brighter tomorrow.</p>
+    <h1 id="setup-title">Where ideas become <em>companies.</em></h1>
     <p class="lede">Start with one idea. Answer four questions. Leave with a clearer next step and a record you own.</p>
   </section>
   <section class="card" aria-labelledby="guide-title">
     <p class="kicker">Before you begin</p>
-    <h2 id="guide-title">A little direction.</h2>
+    <h2 id="guide-title">Four perspectives. A stronger idea.</h2>
     <ol class="setup-steps">
       <li><strong>Describe what you want to build.</strong><p>The interview asks who pays, what they use today, why they would switch and what makes your idea hard to copy.</p></li>
       <li><strong>Explore four perspectives.</strong><p>Critic, Scorecard, Synthesizer and Matchmaker use fixed rules over your answers. Their feedback is a starting point, not market validation.</p></li>
       <li><strong>Keep your progress.</strong><p>Your Idea Record stays in this browser. Export a copy from the workspace to keep a portable backup; clearing browser storage can remove local records.</p></li>
     </ol>
     <p class="privacy-note">No account or payment is needed for this local version. This screen collects nothing and does not change any existing idea.</p>
-    <a class="btn-primary" href="./index.html#start" data-testid="continue-to-interview">Continue to idea interview →</a>
+    <div class="tt-welcome-actions">
+      <a class="btn-primary" href="./create-account.html">Get started →</a>
+      <a class="btn-social" href="./signin.html">I already have an account</a>
+      <a class="tt-local" href="./index.html#start" data-testid="continue-to-interview">Continue to idea interview →</a>
+    </div>
     <p class="foot">Already exploring? <a href="./index.html#idea-hub">Open My Ideas</a></p>
   </section>
 </main>
