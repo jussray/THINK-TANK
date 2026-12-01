@@ -72,7 +72,7 @@ async function upstream(env, path, method, data, bearer) {
   if (bearer) headers.Authorization = 'Bearer ' + bearer;
   if (path.startsWith('/rest/v1/') && ['POST', 'PATCH'].includes(method)) headers.Prefer = 'return=representation';
   const response = await fetch(env.SUPABASE_URL + path, {
-    method, headers, body: data === undefined ? undefined : JSON.stringify(data),
+    method, headers, redirect: 'error', body: data === undefined ? undefined : JSON.stringify(data),
     signal: AbortSignal.timeout(12000)
   });
   const text = await response.text();
@@ -143,6 +143,13 @@ export async function api(request, env, pathname) {
     }
     const session = await authenticate(request, env);
     if (!session) return result({ error: 'Sign in required', ...(pathname === '/api/auth/me' ? {service: 'think-tank-auth-v1'} : {}) }, 401, clearCookies());
+    if (pathname === '/api/research/status' && method === 'GET') {
+      const owners=String(env.TT_FIRECRAWL_OWNER_IDS||'').split(',').map(id=>id.trim());
+      const enabled=env.TT_FIRECRAWL_ENABLED==='true' && typeof env.FIRECRAWL_API_KEY==='string' &&
+        Boolean(env.FIRECRAWL_API_KEY.trim()) && owners.includes(session.user.id) &&
+        typeof env.FIRECRAWL_RESEARCH_BUDGET?.idFromName==='function' && typeof env.FIRECRAWL_RESEARCH_BUDGET?.get==='function';
+      return result({enabled,topics:enabled?['retail','education','productivity','entertainment','accessibility']:[],requiresExplicitConsent:true},200,session.set);
+    }
     if (pathname === '/api/research/market' && method === 'POST') {
       if (env.TT_FIRECRAWL_ENABLED !== 'true') return result({ error: 'Research unavailable' }, 503, session.set);
       try {
