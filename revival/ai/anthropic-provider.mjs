@@ -21,6 +21,7 @@ export function createAnthropicProvider({
   return async ({ system, messages }) => {
     const response = await fetcher(ENDPOINT, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
