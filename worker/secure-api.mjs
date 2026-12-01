@@ -1,3 +1,4 @@
+import '../app/contracts/runtime-contracts.js';
 import { handleAiAction } from './ai-gateway.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
@@ -97,12 +98,16 @@ async function authenticate(request, env) {
   const user = await verifiedUser(env, refreshed.body.access_token);
   return user ? { user, token: refreshed.body.access_token, set: sessionCookies(refreshed.body) } : null;
 }
-function validIdea(body, id = null) {
+function validatedIdea(body, id = null) {
   const record = body?.record;
   if (!record || typeof record !== 'object' || Array.isArray(record) || record.schemaVersion !== 'IdeaRecordV1' ||
       typeof record.id !== 'string' || !UUID.test(record.id) || (id && id !== record.id) ||
-      typeof record.idea !== 'string' || !record.idea.trim() || record.idea.length > 4000) return false;
-  return true;
+      typeof record.idea !== 'string' || !record.idea.trim() || record.idea.length > 4000) return null;
+  try {
+    return globalThis.ThinkTankContracts.normalizeIdeaRecordV1(record);
+  } catch {
+    return null;
+  }
 }
 function safeMember(user) {
   return { userId: user.id, email: typeof user.email === 'string' ? user.email : null };
@@ -167,8 +172,9 @@ export async function api(request, env, pathname) {
       return got.ok && Array.isArray(got.body) ? result({ ideas: got.body }, 200, session.set) : result({ error: 'Idea vault unavailable' }, 503);
     }
     if (pathname === '/api/ideas' && method === 'POST') {
-      if (!validIdea(body)) return result({ error: 'Invalid IdeaRecordV1' }, 400);
-      const data = { id: body.record.id, owner_user_id: session.user.id, title: body.record.idea, record: body.record, revision: 1 };
+      const record = validatedIdea(body);
+      if (!record) return result({ error: 'Invalid IdeaRecordV1' }, 400, session.set);
+      const data = { id: record.id, owner_user_id: session.user.id, title: record.idea, record, revision: 1 };
       const got = await upstream(env, '/rest/v1/' + TABLE, 'POST', data, session.token);
       if (got.status === 409 || got.body?.code === '23505') return result({ error: 'Already stored; retrieve the current revision before updating' }, 409);
       if (!got.ok) return result({ error: 'Idea was not saved' }, 503);
@@ -183,10 +189,11 @@ export async function api(request, env, pathname) {
         return got.ok && Array.isArray(got.body) ? (got.body[0] ? result({ idea: got.body[0] }, 200, session.set) : result({ error: 'Not found' }, 404)) : result({ error: 'Idea vault unavailable' }, 503);
       }
       if (method === 'PUT') {
-        if (!validIdea(body, id) || !Number.isInteger(body.expectedRevision) || body.expectedRevision < 1) return result({ error: 'Invalid revision or IdeaRecordV1' }, 400);
+        const record = validatedIdea(body, id);
+        if (!record || !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1) return result({ error: 'Invalid revision or IdeaRecordV1' }, 400, session.set);
         const expected = body.expectedRevision;
         const query = new URLSearchParams({ id: 'eq.' + id, owner_user_id: 'eq.' + session.user.id, revision: 'eq.' + expected, select: 'id,revision' });
-        const got = await upstream(env, '/rest/v1/' + TABLE + '?' + query, 'PATCH', { record: body.record, title: body.record.idea, revision: expected + 1, updated_at: new Date().toISOString() }, session.token);
+        const got = await upstream(env, '/rest/v1/' + TABLE + '?' + query, 'PATCH', { record, title: record.idea, revision: expected + 1, updated_at: new Date().toISOString() }, session.token);
         return got.ok && Array.isArray(got.body) ? (got.body[0] ? result({ saved: true, revision: got.body[0].revision }, 200, session.set) : result({ error: 'Conflict or inaccessible idea; reload before saving' }, 409)) : result({ error: 'Idea was not saved' }, 503);
       }
     }

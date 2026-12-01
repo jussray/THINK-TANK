@@ -11,6 +11,8 @@
   tools.className = 'row';
   const store = new ThinkTankStores.LocalIdeaStore();
   let aiAvailable = false;
+  let aiPending = false;
+  let sessionGeneration = 0;
   const aiResult = document.createElement('section');
   aiResult.className = 'card';
   aiResult.setAttribute('aria-live', 'polite');
@@ -42,6 +44,7 @@
     return data;
   }
   async function useAi(ideaId, operation) {
+    if (!aiAvailable || aiPending) return;
     const kind = operation === 'synthesize' ? 'a nine-module draft startup package' : 'one follow-up question';
     const agreed = confirm(
       'Send this saved private idea and its interview answers to Anthropic to generate ' + kind +
@@ -49,6 +52,9 @@
       'The response will be a draft; Think Tank will not automatically publish or overwrite any work.'
     );
     if (!agreed) return tell('AI request canceled. Nothing was sent.');
+    const generation = sessionGeneration;
+    aiPending = true;
+    aiResult.setAttribute('aria-busy', 'true');
     tell('Requesting an AI draft for the selected private idea…');
     aiResult.hidden = false;
     aiResult.replaceChildren();
@@ -59,6 +65,7 @@
       const data = await call('/api/ai/' + operation, 'POST', {
         ideaId, externalAIConsent: true
       });
+      if (generation !== sessionGeneration) return;
       aiResult.replaceChildren();
       const label = document.createElement('p');
       label.textContent = 'AI-generated draft · unverified · no changes saved';
@@ -80,11 +87,17 @@
       } else throw new Error('AI returned an invalid draft');
       tell('AI response ready for your review. Your saved record was not modified.');
     } catch (error) {
+      if (generation !== sessionGeneration) return;
       aiResult.replaceChildren();
       const warning = document.createElement('p');
       warning.textContent = 'AI request not completed: ' + error.message;
       aiResult.append(warning);
       tell('AI request failed. Your saved ideas remain unchanged.');
+    } finally {
+      if (generation === sessionGeneration) {
+        aiPending = false;
+        aiResult.removeAttribute('aria-busy');
+      }
     }
   }
   async function refresh() {
@@ -140,6 +153,12 @@
     if (!confirm('Sign out? Your browser still holds local ideas. Export a copy and clear browser data before sharing this device.')) return;
     try {
       await call('/api/auth/logout', 'POST', {});
+      sessionGeneration++;
+      aiAvailable = false;
+      aiPending = false;
+      aiResult.replaceChildren();
+      aiResult.hidden = true;
+      aiResult.removeAttribute('aria-busy');
       tools.replaceChildren();
       list.replaceChildren();
       const link = document.createElement('a');

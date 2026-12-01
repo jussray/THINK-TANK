@@ -18,7 +18,7 @@ function req(path, method='GET', body, token='goodA', extra={}) {
       ...(token?{Cookie:'__Host-tt_access='+token}:{}), ...extra},
     body:body===undefined?undefined:JSON.stringify(body) });
 }
-const rec = (changes={}) => ({schemaVersion:'IdeaRecordV1',id:IDEA,idea:'Private idea',...changes});
+const rec = (changes={}) => ({schemaVersion:'IdeaRecordV1',id:IDEA,idea:'Private idea',status:'interviewing',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',answers:[],modules:{},scorecard:null,critique:'',pattern:'',versions:[],...changes});
 async function withMock(fn) {
   const prev=globalThis.fetch; const rows=new Map();const calls=[];
   globalThis.fetch=async (raw,opt={})=>{
@@ -151,4 +151,19 @@ test('workspace requires a verified session and cannot be cached or indexed',asy
 test('workspace session refresh propagates rotated cookies',async()=>withMock(async()=>{
   const r=await frontdoor.fetch(req('/workspace.html','GET',undefined,'expired',{Cookie:'__Host-tt_access=expired; __Host-tt_refresh=refreshA'}),env);
   assert.equal(r.status,200); assert.match(r.headers.get('set-cookie'),/rotated/);
+}));
+
+test('vault rejects malformed record shapes before any write',async()=>withMock(async({rows,calls})=>{
+  for(const record of [rec({answers:'invalid'}),rec({status:'invented'}),rec({versions:[{}]}),rec({scorecard:{total:99}})]){
+    const response=await frontdoor.fetch(req('/api/ideas','POST',{record}),env);
+    assert.equal(response.status,400);
+  }
+  assert.equal(rows.size,0);
+  assert.equal(calls.filter(c=>c.path==='/rest/v1/think_tank_idea_records').length,0);
+  const created=await frontdoor.fetch(req('/api/ideas','POST',{record:rec({capabilities:{'agent.run':true}})}),env);
+  assert.equal(created.status,201);
+  assert.equal(Object.hasOwn(rows.get(IDEA).record,'capabilities'),false);
+  const changed=await frontdoor.fetch(req('/api/ideas/'+IDEA,'PUT',{record:rec({answers:[{}]}),expectedRevision:1}),env);
+  assert.equal(changed.status,400);
+  assert.equal(rows.get(IDEA).revision,1);
 }));
