@@ -298,7 +298,9 @@
     requireEnum(receipt.kind, ['founder', 'evidence', 'synthesis'], 'ScoreReceiptV1.kind');
     requireEnum(receipt.status, ['computed', 'unknown', 'insufficient_evidence', 'conflicted', 'blocked'], 'ScoreReceiptV1.status');
     requireNumber(receipt.totalScore, 'ScoreReceiptV1.totalScore', { min: 0, max: 100, nullable: true });
-    if (!Array.isArray(receipt.evidenceReceiptIds) || !Array.isArray(receipt.agentResultIds)) fail('VALIDATION_ERROR', 'ScoreReceiptV1 receipt references are invalid.');
+    for (const refs of [receipt.evidenceReceiptIds, receipt.agentResultIds]) {
+      if (!Array.isArray(refs) || refs.some(ref => typeof ref !== 'string' || !ref || ref !== ref.trim() || ref.length > 200) || new Set(refs).size !== refs.length) fail('VALIDATION_ERROR', 'ScoreReceiptV1 receipt references are invalid.');
+    }
     requireTimestamp(receipt.createdAt, 'ScoreReceiptV1.createdAt', { nullable: false });
     return candidate;
   }
