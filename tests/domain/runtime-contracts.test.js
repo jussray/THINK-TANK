@@ -94,3 +94,20 @@ test('validation plans are version-bound, portable and never verified evidence',
   assert.throws(()=>normalizeIdeaRecordV1({...record,validationPlans:[{...record.validationPlans[0],milestones:[1,false,false,false]}]}),ContractValidationError);
   assert.throws(()=>normalizeIdeaRecordV1({...record,validationPlans:[record.validationPlans[0],record.validationPlans[0]]}),ContractValidationError);
 });
+
+
+test('score receipt references must be unique bounded identifiers', () => {
+  const { validateScoreReceiptV1, ContractValidationError } = loadContracts();
+  const receipt = {
+    schemaVersion: 'ScoreReceiptV1', id: 'score-1', kind: 'founder',
+    recordId: 'idea-1', recordVersionId: 'version-1', engineVersion: 'v0.1.0', rubricVersion: 'v0',
+    status: 'computed', totalScore: 7, evidenceReceiptIds: ['evidence-1'], agentResultIds: ['agent-1'],
+    inputsFingerprint: 'input:abc', createdAt: '2026-12-02T00:00:00.000Z'
+  };
+  assert.doesNotThrow(() => validateScoreReceiptV1(receipt));
+  for (const field of ['evidenceReceiptIds', 'agentResultIds']) {
+    for (const refs of [[null], [{}], [1], [''], [' '], [' id'], ['x'.repeat(201)], ['id', 'id']]) {
+      assert.throws(() => validateScoreReceiptV1({ ...receipt, [field]: refs }), ContractValidationError);
+    }
+  }
+});
