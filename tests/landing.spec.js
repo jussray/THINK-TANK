@@ -2,33 +2,26 @@ const { test, expect } = require('@playwright/test');
 
 // landing.html is a presentation surface. It must not claim capabilities V0 does
 // not have, and it must not become a second front door that strands the app.
-test('landing surface renders and routes into the real product', async ({ page }) => {
+test('landing routes visitors to account creation', async ({ page }) => {
   await page.goto('/landing.html');
 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Where ideas become');
 
-  // First-time founders get oriented before entering the unchanged V0 app.
   const start = page.locator('a.start-btn');
-  await expect(start).toHaveAttribute('href', './onboarding.html');
+  await expect(start).toHaveAttribute('href', './create-account.html');
   await start.click();
-  await expect(page).toHaveURL(/onboarding\.html$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Where ideas become');
-  await expect(page.locator('[aria-current="step"]')).toHaveText('2. Get started');
-  await page.getByTestId('continue-to-interview').click();
-  await expect(page).toHaveURL(/index\.html#start$/);
-  await expect(page.getByTestId('idea-input')).toBeVisible();
+  await expect(page).toHaveURL(/create-account\.html$/);
+  await expect(page.locator('#create-form')).toBeVisible();
+  await expect(page.getByTestId('idea-input')).toHaveCount(0);
 });
 
 test('landing surface states the V0 truth boundary', async ({ page }) => {
   await page.goto('/landing.html');
   const truth = page.locator('#truth');
 
-  // Must say the roles are deterministic, not production AI (AGENTS.md).
-  await expect(truth).toContainText('deterministic');
-  await expect(truth).toContainText('not external market validation');
-
-  // Must not claim the capabilities local-capability-policy.js disables.
-  await expect(truth).toContainText('Accounts, billing, team seats and API access');
+  await expect(truth).toContainText('verified sign-in');
+  await expect(truth).toContainText('not proof of market demand');
+  await expect(page.locator('.card-link, .guide-list, .avatar')).toHaveCount(0);
 
   const body = (await page.locator('body').innerText()).toLowerCase();
   for (const claim of ['$29', '$99', '/mo', 'unlimited interviews', 'api access included']) {
@@ -65,9 +58,9 @@ for (const [name, viewport] of [
     await expect(page.locator('#sessionState')).toHaveText('QUESTION 1/4');
     const savedState = await context.storageState();
     await page.goto('/landing.html');
-    await page.locator('a.start-btn').click();
+    await page.goto('/onboarding.html');
     await expect(page).toHaveURL(/onboarding\.html$/);
-    await expect(page.locator('main')).toContainText('No account or payment is needed');
+    await expect(page.locator('main')).toContainText('A verified account is required');
     await expect(page.locator('main')).toContainText('not market validation');
     await expect(page.getByRole('link', { name: 'Open My Ideas' })).toHaveAttribute('href', './index.html#idea-hub');
     expect(await context.storageState()).toEqual(savedState);
@@ -116,15 +109,25 @@ test('public portal shares one fixed landscape across desktop and mobile', async
   expect(await page.evaluate(() => getComputedStyle(document.body, '::after').animationName)).toBe('none');
 });
 
-test('mobile welcome offers working signup, sign-in and guest routes', async ({ page }) => {
+test('public guide band shows four accurate role descriptions and account entry only',async({page})=>{
+  await page.goto('/landing.html');
+  await expect(page.locator('.public-guide')).toHaveCount(4);
+  for(const name of ['The Critic','The Scorecard','The Synthesizer','The Matchmaker'])await expect(page.locator('.public-guide').getByRole('heading',{name})).toBeVisible();
+  await expect(page.locator('#perspectives')).toContainText('deterministic feedback');
+  await expect(page.locator('#perspectives a')).toHaveAttribute('href','./create-account.html');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  expect(await page.locator('.public-guide img').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+});
+
+test('private mobile onboarding offers authenticated interview and workspace routes', async ({ page }) => {
   await page.setViewportSize({width: 320, height: 700});
   await page.goto('/onboarding.html');
   await expect(page.getByRole('heading', {level: 1})).toContainText('Where ideas become');
-  await expect(page.getByRole('link', {name: 'Skip', exact: true})).toHaveAttribute('href', './index.html#start');
-  await expect(page.getByRole('link', {name: 'Get started →'})).toHaveAttribute('href', './create-account.html');
-  await expect(page.getByRole('link', {name: 'I already have an account'})).toHaveAttribute('href', './signin.html');
+  await expect(page.getByRole('link', {name: 'Skip to interview', exact: true})).toHaveAttribute('href', './index.html#start');
+  await expect(page.getByRole('link', {name: 'Open your workspace'})).toHaveAttribute('href', './workspace.html');
+  await expect(page.locator('main')).toContainText('A verified account is required');
   await expect(page.getByTestId('continue-to-interview')).toHaveAttribute('href', './index.html#start');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await page.getByRole('link', {name: 'Get started →'}).click();
-  await expect(page).toHaveURL(/create-account\.html$/);
+  await page.getByTestId('continue-to-interview').click();
+  await expect(page).toHaveURL(/index\.html#start$/);
 });

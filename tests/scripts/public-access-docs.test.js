@@ -8,9 +8,9 @@ test('README matches the public-front-door and protected-origin contract', () =>
   const readme = fs.readFileSync('README.md', 'utf8');
   const publicFace = fs.readFileSync('PUBLIC_FACE.md', 'utf8');
 
-  assert.match(publicFace, /every artifact path is public product surface/i);
+  assert.match(publicFace, /workspace access requires a verified account/i);
   assert.match(readme, /\`think-tank-public-front-door\`/);
-  assert.match(readme, /\`workspace\.html\` is public/);
+  assert.match(readme, /\`workspace\.html\` is private/);
   assert.match(readme, /https:\/\/thinktank\.jussco\.company\//);
   assert.match(readme, /https:\/\/www\.thinktank\.jussco\.company\//);
   assert.match(readme, /https:\/\/thinktank-app\.jussco\.company\//);

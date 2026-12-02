@@ -7,13 +7,14 @@ const source=fs.readFileSync('assets/cloud-vault.js','utf8');
 class Element {
   constructor(tag){this.tag=tag;this.children=[];this.hidden=false;this.disabled=false;this.textContent='';this.value='';}
   setAttribute(){}
+  removeAttribute(){}
   append(...children){this.children.push(...children);if(this.tag==='select'&&!this.value)this.value=this.children[0]?.value||'';}
   replaceChildren(...children){this.children=[...children];this.textContent='';}
   addEventListener(_event,handler){this.click=handler;}
 }
 const settle=async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));};
 const walk=node=>[node,...node.children.flatMap(walk)];
-async function harness({signedIn=true,exa=true,firecrawl=false,consent=true,payload,hold}={}){
+async function harness({signedIn=true,exa=true,firecrawl=false,consent=true,payload,hold,holdAiStatus}={}){
   const root=new Element('root'),calls=[],prompts=[];
   const status=enabled=>({enabled,topics:['retail','unknown'],requiresExplicitConsent:true});
   vm.runInNewContext(source,{
@@ -24,6 +25,7 @@ async function harness({signedIn=true,exa=true,firecrawl=false,consent=true,payl
       calls.push({url,method:options.method,body:options.body});
       let data,code=200;
       if(url==='/api/auth/me'){if(!signedIn)code=401;data={service:'think-tank-auth-v1',user:{userId:'fixture',email:'fixture@example.test'}};}
+      else if(url==='/api/ai/status'){if(holdAiStatus)await holdAiStatus;data={enabled:false};}
       else if(url==='/api/ideas')data={ideas:[]};
       else if(url==='/api/research/status')data=status(firecrawl);
       else if(url==='/api/research/exa/status')data=status(exa);
@@ -92,4 +94,14 @@ test('completed public research actually renders the fixture before sign-out',as
   assert.ok(walk(h.root).some(n=>n.textContent==='Public source — https://www.census.gov/data'));
   h.find('Sign out of cloud').click();await settle();
   assert.ok(!walk(h.root).some(n=>n.textContent==='Public source — https://www.census.gov/data'));
+});
+
+
+test('sign-out while the vault is loading prevents late private and research requests',async()=>{
+  let release;const holdAiStatus=new Promise(resolve=>{release=resolve;});
+  const h=await harness({holdAiStatus});
+  h.find('Sign out of cloud').click();await settle();
+  release();await settle();
+  assert.deepEqual(h.calls.map(c=>c.url),['/api/auth/me','/api/ai/status','/api/auth/logout']);
+  assert.equal(h.find('Search Exa public sources'),undefined);
 });

@@ -11,7 +11,6 @@
 (function () {
   'use strict';
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) return;
 
   var root = document.documentElement;
 
@@ -29,6 +28,9 @@
       });
     } catch (e) { /* storage unavailable — the CSS toggle still works */ }
   }
+
+  // Persist theme independently of motion preferences.
+  if (reduce) return;
 
   /* Pointer tilt — fine pointers only, subtle (max ~4deg), on the auth card
      and the guide cards. The .tt-tilt class pauses the element's reveal

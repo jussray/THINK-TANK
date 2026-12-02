@@ -11,8 +11,22 @@
   ],
   "preview_urls": false,
   "workers_dev": false,
+  "ratelimits": [
+    {
+      "name": "AI_RATE_LIMIT",
+      "namespace_id": "20261125",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ],
   "durable_objects": {
     "bindings": [
+      {
+        "name": "AI_RECEIPTS",
+        "class_name": "AiReceipts"
+      },
       {
         "name": "FIRECRAWL_RESEARCH_BUDGET",
         "class_name": "FirecrawlResearchBudget"
@@ -20,6 +34,12 @@
     ]
   },
   "migrations": [
+    {
+      "tag": "tt-ai-receipts-v1",
+      "new_sqlite_classes": [
+        "AiReceipts"
+      ]
+    },
     {
       "tag": "firecrawl-research-budget-v1",
       "new_sqlite_classes": [

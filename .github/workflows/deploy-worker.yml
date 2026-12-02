@@ -5,8 +5,9 @@ name: deploy-worker
 # Why this exists: the Cloudflare Workers Builds git integration has failed on
 # every main head since d378f32 within about a second of starting, and its build
 # log is only readable in the Cloudflare dashboard. This workflow runs the same
-# gates locally in CI, then publishes the gated _site artifact with the pinned
-# project-local Wrangler CLI.
+# gates locally in CI, then publishes one explicitly selected Worker with the
+# pinned project-local Wrangler CLI. The static artifact remains a separate
+# origin; the secure front door owns browser authentication.
 #
 # This is a MANUAL, explicit-cutover fallback only. Merely merging this file
 # cannot deploy. The operator must independently confirm Cloudflare Workers
@@ -24,6 +25,14 @@ on:
         description: "Full 40-character SHA of current main to deploy"
         required: true
         type: string
+      deploy_target:
+        description: "Worker covered by the exact deployment approval"
+        required: true
+        type: choice
+        default: static-origin
+        options:
+          - static-origin
+          - secure-front-door
       workers_builds_cutover_confirmed:
         description: "Confirm the competing Cloudflare Workers Builds deployer was disabled"
         required: true
@@ -44,6 +53,7 @@ jobs:
     env:
       EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
       CUTOVER_CONFIRMED: ${{ inputs.workers_builds_cutover_confirmed }}
+      DEPLOY_TARGET: ${{ inputs.deploy_target }}
     steps:
       - name: Enforce founder-selected exact main and provider cutover
         shell: bash
@@ -53,6 +63,10 @@ jobs:
           [[ "$CUTOVER_CONFIRMED" == "true" ]] || { echo "::error::Competing Workers Builds must be disabled and independently checked"; exit 1; }
           [[ "$EXPECTED_MAIN_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Supply a full 40-character SHA"; exit 1; }
           [[ "$GITHUB_SHA" == "$EXPECTED_MAIN_SHA" ]] || { echo "::error::Dispatch head and requested SHA differ"; exit 1; }
+          case "$DEPLOY_TARGET" in
+            static-origin|secure-front-door) ;;
+            *) echo "::error::Unknown deployment target"; exit 1 ;;
+          esac
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.expected_main_sha }}
@@ -80,6 +94,9 @@ jobs:
           npm run check:storage-boundary
           npm run check:domain-purity
           npm run test:unit
+      - name: Bundle secure front door without uploading
+        if: inputs.deploy_target == 'secure-front-door'
+        run: npx --no-install wrangler deploy --dry-run --config wrangler.frontdoor.jsonc --outdir "${RUNNER_TEMP}/think-tank-front-door"
       - name: Refuse to deploy without credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -94,11 +111,20 @@ jobs:
           set -euo pipefail
           CURRENT="$(git ls-remote origin refs/heads/main | cut -f1)"
           [[ "$CURRENT" == "$EXPECTED_MAIN_SHA" ]] || { echo "::error::Main moved during verification"; exit 1; }
-      - name: Deploy the gated _site artifact
+      - name: Deploy the selected Worker
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --no-install wrangler deploy --config wrangler.jsonc
+          case "$DEPLOY_TARGET" in
+            static-origin)
+              npx --no-install wrangler deploy --config wrangler.jsonc
+              ;;
+            secure-front-door)
+              # Dashboard owns the existing route map and auth variables.
+              npx --no-install wrangler deploy --config wrangler.frontdoor.jsonc --keep-vars
+              ;;
+            *) echo "::error::Unknown deployment target"; exit 1 ;;
+          esac
