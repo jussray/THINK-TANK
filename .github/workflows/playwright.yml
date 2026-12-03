@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'build/**'
+      - fix/frontdoor-binding-proof-20261203
   pull_request:
 
 concurrency:
