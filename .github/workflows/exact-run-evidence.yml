@@ -4,11 +4,19 @@ on:
     paths:
       - 'ops/exact-run-evidence/**'
       - '.github/workflows/exact-run-evidence.yml'
+      - '.github/workflows/deploy-worker.yml'
+      - 'scripts/*worker-deploy-owner*.mjs'
+      - 'tests/contracts/*deploy*.test.js'
+      - 'wrangler.frontdoor.jsonc'
   push:
     branches: [main, 'fix/exact-run-evidence-20261204']
     paths:
       - 'ops/exact-run-evidence/**'
       - '.github/workflows/exact-run-evidence.yml'
+      - '.github/workflows/deploy-worker.yml'
+      - 'scripts/*worker-deploy-owner*.mjs'
+      - 'tests/contracts/*deploy*.test.js'
+      - 'wrangler.frontdoor.jsonc'
   workflow_dispatch:
     inputs:
       run_id:
@@ -36,7 +44,7 @@ permissions:
 jobs:
   contract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
@@ -45,6 +53,21 @@ jobs:
         with:
           node-version: '22'
       - run: node --test ops/exact-run-evidence/contract.test.mjs
+      - name: Test selected deployment ownership and exact cutover
+        run: |
+          node --check scripts/verify-worker-deploy-owner.mjs
+          node --test tests/contracts/deploy-worker-cutover.test.js tests/contracts/worker-deploy-owner.test.js
+      - name: Complete Think Tank source and artifact verification
+        env:
+          THINK_TANK_SOURCE_SHA: ${{ github.sha }}
+          THINK_TANK_EXPECTED_SHA: ${{ github.sha }}
+          THINK_TANK_RUNTIME_ENV: cloudflare-workers
+        run: |
+          set -euo pipefail
+          npm run test:unit
+          npm run build
+          npm run check:storage-boundary
+          npm run check:domain-purity
   readback:
     if: github.event_name == 'workflow_dispatch'
     needs: contract
