@@ -32,3 +32,28 @@ test('syntax check runs on all PRs and front-door bundling cannot publish', () =
   const access=fs.readFileSync('.github/workflows/access-boundary-audit.yml','utf8');
   assert.match(access,/node scripts\/verify-frontdoor-version\.mjs/);
 });
+
+function extendedFixture() {
+  const x=fixture();
+  const bindings=[
+    {name:"AI_RECEIPTS",type:"durable_object_namespace",class_name:"AiReceipts",namespace_id:"a".repeat(32)},
+    {name:"FIRECRAWL_RESEARCH_BUDGET",type:"durable_object_namespace",class_name:"FirecrawlResearchBudget",namespace_id:"b".repeat(32)},
+    {name:"AI_RATE_LIMIT",type:"ratelimit",namespace_id:"20261125",simple:{limit:5,period:60}},
+    {name:"TT_FIRECRAWL_ENABLED",type:"plain_text",text:"false"},
+    {name:"TT_EXA_ENABLED",type:"plain_text",text:"false"},
+  ];
+  x.settings.bindings.push(...structuredClone(bindings));
+  x.version.resources.bindings.push(...structuredClone(bindings));
+  return x;
+}
+test('reviewed research bindings require exact namespace, class and limit parity', async () => {
+  assert.deepEqual(await inspect(extendedFixture()),{status:"configuration-consistent",activeVersion:"fixture-version",bindingCount:9});
+  for (const mutate of [
+    x=>x.version.resources.bindings.find(b=>b.name==="AI_RECEIPTS").namespace_id="c".repeat(32),
+    x=>x.version.resources.bindings.find(b=>b.name==="FIRECRAWL_RESEARCH_BUDGET").class_name="Other",
+    x=>x.version.resources.bindings.find(b=>b.name==="AI_RATE_LIMIT").simple.limit=6,
+    x=>{for(const a of [x.settings.bindings,x.version.resources.bindings])a.find(b=>b.name==="AI_RATE_LIMIT").simple.period=120},
+    x=>{for(const a of [x.settings.bindings,x.version.resources.bindings])delete a.find(b=>b.name==="AI_RECEIPTS").namespace_id},
+    x=>{for(const a of [x.settings.bindings,x.version.resources.bindings])a.push({name:"UNKNOWN",type:"secret_text"})},
+  ]) {const x=extendedFixture();mutate(x);await assert.rejects(()=>inspect(x));}
+});

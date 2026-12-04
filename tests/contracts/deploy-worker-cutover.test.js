@@ -60,3 +60,15 @@ test('production verification is independent of deploy promotion', () => {
   assert.match(workflow, /npm run test:unit/);
   assert.doesNotMatch(workflow, /result=VERIFIED|live_state: verified/);
 });
+
+
+test('secure front-door deployment requires an independent binding parity readback', () => {
+  const deploy = workflow.indexOf('Deploy the selected Worker');
+  const verify = workflow.indexOf('Verify deployed secure front-door binding parity');
+  assert.ok(deploy >= 0 && verify > deploy);
+  const check = workflow.slice(verify);
+  assert.match(check, /if: inputs.deploy_target == 'secure-front-door'/);
+  assert.match(check, /CLOUDFLARE_ACCESS_READ_TOKEN: \$\{\{ secrets\.CLOUDFLARE_ACCESS_READ_TOKEN \}\}/);
+  assert.match(check, /run: node scripts\/verify-frontdoor-version\.mjs/);
+  assert.doesNotMatch(check, /continue-on-error:/);
+});
