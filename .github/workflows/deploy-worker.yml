@@ -10,12 +10,14 @@ name: deploy-worker
 # origin; the secure front door owns browser authentication.
 #
 # This is a MANUAL, explicit-cutover fallback only. Merely merging this file
-# cannot deploy. The operator must independently confirm Cloudflare Workers
-# Builds is disconnected, supply the exact current main SHA, and authorize
-# that specific deployment. The acknowledgement is not provider proof.
+# cannot deploy. The operator must confirm the selected Worker has no competing
+# Builds trigger, supply the exact current main SHA, and authorize
+# that specific deployment. The selected Worker trigger inventory is independently
+# read immediately before deployment; other Workers remain untouched.
 # verify-live.yml remains the independent release proof.
 #
-# Requires scoped secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# Requires CLOUDFLARE_API_TOKEN (deploy and Workers CI Read), CLOUDFLARE_ACCOUNT_ID,
+# and CLOUDFLARE_ACCESS_READ_TOKEN for secure-front-door proof.
 # Never disable a live Cloudflare integration based on this workflow alone.
 
 on:
@@ -34,7 +36,7 @@ on:
           - static-origin
           - secure-front-door
       workers_builds_cutover_confirmed:
-        description: "Confirm the competing Cloudflare Workers Builds deployer was disabled"
+        description: "Confirm the selected Worker has no competing Cloudflare Workers Builds trigger"
         required: true
         type: boolean
         default: false
@@ -60,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == "refs/heads/main" ]] || { echo "::error::Dispatch from main only"; exit 1; }
-          [[ "$CUTOVER_CONFIRMED" == "true" ]] || { echo "::error::Competing Workers Builds must be disabled and independently checked"; exit 1; }
+          [[ "$CUTOVER_CONFIRMED" == "true" ]] || { echo "::error::Selected Worker must have no competing Workers Builds trigger"; exit 1; }
           [[ "$EXPECTED_MAIN_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Supply a full 40-character SHA"; exit 1; }
           [[ "$GITHUB_SHA" == "$EXPECTED_MAIN_SHA" ]] || { echo "::error::Dispatch head and requested SHA differ"; exit 1; }
           case "$DEPLOY_TARGET" in
@@ -111,6 +113,17 @@ jobs:
           set -euo pipefail
           CURRENT="$(git ls-remote origin refs/heads/main | cut -f1)"
           [[ "$CURRENT" == "$EXPECTED_MAIN_SHA" ]] || { echo "::error::Main moved during verification"; exit 1; }
+      - name: Verify existing secure front-door access boundary before mutation
+        if: inputs.deploy_target == 'secure-front-door'
+        env:
+          CLOUDFLARE_ACCESS_READ_TOKEN: ${{ secrets.CLOUDFLARE_ACCESS_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/verify-access-boundary.mjs
+      - name: Independently verify selected Worker deployment ownership
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/verify-worker-deploy-owner.mjs
       - name: Deploy the selected Worker
         shell: bash
         env:
@@ -128,3 +141,12 @@ jobs:
               ;;
             *) echo "::error::Unknown deployment target"; exit 1 ;;
           esac
+      - name: Verify deployed front-door configuration
+        if: inputs.deploy_target == 'secure-front-door'
+        env:
+          CLOUDFLARE_ACCESS_READ_TOKEN: ${{ secrets.CLOUDFLARE_ACCESS_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-access-boundary.mjs
+          node scripts/verify-frontdoor-version.mjs

@@ -1,0 +1,10 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const load=()=>import('../../scripts/worker-deploy-owner-contract.mjs');
+const workers=[{"id":"think-tank","tag":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"id":"think-tank-public-front-door","tag":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}];
+test('selects only the approved worker',async()=>{const {selectWorker}=await load();assert.equal(selectWorker('static-origin',workers).name,'think-tank');assert.equal(selectWorker('secure-front-door',workers).name,'think-tank-public-front-door');});
+test('rejects unverified or ambiguous worker identities',async()=>{const {selectWorker}=await load();assert.throws(()=>selectWorker('other',workers));assert.throws(()=>selectWorker('secure-front-door',workers.slice(0,1)));assert.throws(()=>selectWorker('secure-front-door',[...workers,workers[1]]));assert.throws(()=>selectWorker('secure-front-door',[{id:'think-tank-public-front-door',tag:'bad'}]));});
+test('requires an explicitly empty selected-worker trigger inventory',async()=>{const {assertNoCompetingBuilds}=await load();assert.doesNotThrow(()=>assertNoCompetingBuilds([]));assert.throws(()=>assertNoCompetingBuilds([{enabled:true}]));assert.throws(()=>assertNoCompetingBuilds([{enabled:false}]));assert.throws(()=>assertNoCompetingBuilds(null));});
+test('provider preflight precedes deployment and front-door readback follows it',()=>{const workflow=fs.readFileSync(path.join(__dirname,'../../.github/workflows/deploy-worker.yml'),'utf8');const pre=workflow.indexOf('node scripts/verify-worker-deploy-owner.mjs');const deploy=workflow.indexOf('Deploy the selected Worker');const post=workflow.indexOf('Verify deployed front-door configuration');assert.ok(pre>0&&pre<deploy&&post>deploy);assert.match(workflow.slice(post),/node scripts\/verify-frontdoor-version.mjs/);assert.match(workflow.slice(post),/node scripts\/verify-access-boundary.mjs/);});
