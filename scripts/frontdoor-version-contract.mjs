@@ -39,12 +39,14 @@ export function inspectFrontdoorVersion({deployments,settings,version}){
       const expectedClass={AI_RECEIPTS:"AiReceipts",FIRECRAWL_RESEARCH_BUDGET:"FirecrawlResearchBudget"}[name];
       if(!expectedClass||b.class_name!==expectedClass||d.class_name!==expectedClass||
         !/^[a-f0-9]{32}$/i.test(b.namespace_id||"")||
+        (b.script_name!=null&&b.script_name!=="think-tank-public-front-door")||
+        (b.environment!=null&&b.environment!=="production")||b.dispatch_namespace!=null||
         ["namespace_id","script_name","environment","dispatch_namespace"].some(k=>b[k]!==d[k]))throw new Error("Active Durable Object binding differs or is unverified");
     }
     if(b.type==="ratelimit"){
       if(name!=="AI_RATE_LIMIT"||b.namespace_id!=="20261125"||d.namespace_id!==b.namespace_id||
         b.simple?.limit!==5||b.simple?.period!==60||d.simple?.limit!==b.simple.limit||
-        d.simple?.period!==b.simple.period||d.simple?.mitigation_timeout!==b.simple?.mitigation_timeout)throw new Error("Active rate limit binding differs or is unverified");
+        d.simple?.period!==b.simple.period||(b.simple?.mitigation_timeout??0)!==0||(d.simple?.mitigation_timeout??0)!==0)throw new Error("Active rate limit binding differs or is unverified");
     }
     if(!["service","plain_text","durable_object_namespace","ratelimit"].includes(b.type))throw new Error("Binding type requires an explicit verification rule");
   }

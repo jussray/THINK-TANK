@@ -70,3 +70,21 @@ test('matching legacy bindings are insufficient for the current release contract
   for(const b of [x.settings.bindings,x.version.resources.bindings])b.find(v=>v.name==="TT_EXA_ENABLED").text="maybe";
   await assert.rejects(()=>inspect(x),/Invalid research feature flag/);
 });
+
+test('matching metadata must still target Chief-independent Think Tank production bindings', async () => {
+  for (const mutate of [
+    b=>b.find(x=>x.name==="AI_RECEIPTS").script_name="other-worker",
+    b=>b.find(x=>x.name==="AI_RECEIPTS").environment="preview",
+    b=>b.find(x=>x.name==="FIRECRAWL_RESEARCH_BUDGET").dispatch_namespace="other-namespace",
+    b=>b.find(x=>x.name==="AI_RATE_LIMIT").simple.mitigation_timeout=10,
+  ]) {
+    const x=extendedFixture();
+    for (const b of [x.settings.bindings,x.version.resources.bindings]) mutate(b);
+    await assert.rejects(()=>inspect(x));
+  }
+});
+test('omitted mitigation timeout and explicit zero represent the same safe default', async () => {
+  const x=extendedFixture();
+  x.version.resources.bindings.find(b=>b.name==="AI_RATE_LIMIT").simple.mitigation_timeout=0;
+  assert.equal((await inspect(x)).status,"configuration-consistent");
+});
