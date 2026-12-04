@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - fix/think-tank-access-boundary-20261113
+      - fix/frontdoor-binding-proof-20261203
   workflow_dispatch:
     inputs:
       verify_owner_login:
