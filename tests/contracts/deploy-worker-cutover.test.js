@@ -72,3 +72,16 @@ test('secure front-door deployment requires an independent binding parity readba
   assert.match(check, /run: node scripts\/verify-frontdoor-version\.mjs/);
   assert.doesNotMatch(check, /continue-on-error:/);
 });
+
+test('secure front-door deploy proves independent provider read access before mutation', () => {
+  const preflight = workflow.indexOf('Verify independent read access before secure front-door deployment');
+  const recheck = workflow.indexOf('Recheck main did not move before provider mutation');
+  const deploy = workflow.indexOf('Deploy the selected Worker');
+  assert.ok(preflight >= 0 && preflight < recheck && recheck < deploy);
+  const step = workflow.slice(preflight,recheck);
+  assert.match(step, /if: inputs.deploy_target == 'secure-front-door'/);
+  assert.match(step, /CLOUDFLARE_ACCESS_READ_TOKEN: \$\{\{ secrets\.CLOUDFLARE_ACCESS_READ_TOKEN \}\}/);
+  assert.match(step, /node scripts\/verify-access-boundary\.mjs/);
+  assert.match(step, /node scripts\/verify-frontdoor-version\.mjs --preflight/);
+  assert.doesNotMatch(step, /continue-on-error:/);
+});

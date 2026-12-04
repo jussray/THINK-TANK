@@ -6,9 +6,9 @@ async function inspect(value) {
   const { inspectFrontdoorVersion } = await import('../../scripts/frontdoor-version-contract.mjs');
   return inspectFrontdoorVersion(value);
 }
-test('matching active account configuration returns no binding values', async () => {
-  const receipt = await inspect(fixture());
-  assert.deepEqual(receipt, {status:'configuration-consistent',activeVersion:'fixture-version',bindingCount:4});
+test('matching complete active account configuration returns no binding values', async () => {
+  const receipt = await inspect(extendedFixture());
+  assert.deepEqual(receipt, {status:'configuration-consistent',activeVersion:'fixture-version',bindingCount:9});
 });
 test('settings present but active version missing account bindings fails closed', async () => {
   const x = fixture(); x.version.resources.bindings = x.version.resources.bindings.slice(0,1);
@@ -21,7 +21,7 @@ test('split deployments, incorrect APP, duplicate or changed bindings cannot cer
     x=>x.settings.bindings.push({...x.settings.bindings[0]}),
     x=>x.version.resources.bindings[2].text='https://other.supabase.co'
   ]) {
-    const x=fixture(); mutate(x); await assert.rejects(() => inspect(x));
+    const x=extendedFixture(); mutate(x); await assert.rejects(() => inspect(x));
   }
 });
 test('syntax check runs on all PRs and front-door bundling cannot publish', () => {
@@ -56,4 +56,17 @@ test('reviewed research bindings require exact namespace, class and limit parity
     x=>{for(const a of [x.settings.bindings,x.version.resources.bindings])delete a.find(b=>b.name==="AI_RECEIPTS").namespace_id},
     x=>{for(const a of [x.settings.bindings,x.version.resources.bindings])a.push({name:"UNKNOWN",type:"secret_text"})},
   ]) {const x=extendedFixture();mutate(x);await assert.rejects(()=>inspect(x));}
+});
+
+test('matching legacy bindings are insufficient for the current release contract', async () => {
+  await assert.rejects(()=>inspect(fixture()),/Required front-door binding/);
+  for(const name of ["AI_RECEIPTS","FIRECRAWL_RESEARCH_BUDGET","AI_RATE_LIMIT","TT_FIRECRAWL_ENABLED","TT_EXA_ENABLED"]){
+    const x=extendedFixture();
+    x.settings.bindings=x.settings.bindings.filter(b=>b.name!==name);
+    x.version.resources.bindings=x.version.resources.bindings.filter(b=>b.name!==name);
+    await assert.rejects(()=>inspect(x),/Required front-door binding/);
+  }
+  const x=extendedFixture();
+  for(const b of [x.settings.bindings,x.version.resources.bindings])b.find(v=>v.name==="TT_EXA_ENABLED").text="maybe";
+  await assert.rejects(()=>inspect(x),/Invalid research feature flag/);
 });

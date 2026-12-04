@@ -21,6 +21,15 @@ export function inspectFrontdoorVersion({deployments,settings,version}){
     !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(configured.get("SUPABASE_URL")?.text||"")||
     (configured.get("SUPABASE_PUBLISHABLE_KEY")?.text||"").length<20)throw new Error("Required account configuration is unavailable or malformed");
   if(configured.size!==deployed.size)throw new Error("Current settings and active version expose different binding sets");
+  const requiredTypes={APP:"service",PUBLIC_ORIGIN:"plain_text",SUPABASE_URL:"plain_text",SUPABASE_PUBLISHABLE_KEY:"plain_text",
+    AI_RECEIPTS:"durable_object_namespace",FIRECRAWL_RESEARCH_BUDGET:"durable_object_namespace",AI_RATE_LIMIT:"ratelimit",
+    TT_FIRECRAWL_ENABLED:"plain_text",TT_EXA_ENABLED:"plain_text"};
+  for(const [name,type] of Object.entries(requiredTypes)){
+    if(configured.get(name)?.type!==type||deployed.get(name)?.type!==type)throw new Error("Required front-door binding missing or wrong type: "+name);
+  }
+  for(const name of ["TT_FIRECRAWL_ENABLED","TT_EXA_ENABLED"]){
+    if(!["true","false"].includes(configured.get(name).text))throw new Error("Invalid research feature flag: "+name);
+  }
   for(const [name,b] of configured){
     const d=deployed.get(name);
     if(!d||b.type!==d.type)throw new Error("Current settings and active version expose different binding sets");
