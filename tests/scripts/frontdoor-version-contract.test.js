@@ -10,9 +10,21 @@ test('matching active account configuration returns no binding values', async ()
   const receipt = await inspect(fixture());
   assert.deepEqual(receipt, {status:'configuration-consistent',activeVersion:'fixture-version',bindingCount:6});
 });
-test('settings present but active version missing account bindings fails closed', async () => {
+test('settings present but active version missing account bindings fails closed with names only', async () => {
   const x = fixture(); x.version.resources.bindings = x.version.resources.bindings.slice(0,1);
-  await assert.rejects(() => inspect(x), /different binding sets/);
+  await assert.rejects(
+    () => inspect(x),
+    error => {
+      assert.match(error.message, /binding set drift/);
+      assert.match(error.message, /current-only=.*PUBLIC_ORIGIN/);
+      assert.match(error.message, /current-only=.*SUPABASE_URL/);
+      assert.match(error.message, /current-only=.*AI_RATE_LIMIT/);
+      assert.match(error.message, /current-only=.*AI_RECEIPTS/);
+      assert.match(error.message, /active-only=none/);
+      assert.doesNotMatch(error.message, /example\.supabase\.co|publishable-fixture/);
+      return true;
+    },
+  );
 });
 test('split deployments, incorrect APP, duplicate or changed bindings cannot certify', async () => {
   for (const mutate of [
