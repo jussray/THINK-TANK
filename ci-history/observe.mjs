@@ -2,6 +2,43 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+const SECURITY_RUN = /security|secret|codeql|authority|ruleset|access|defender|devskim|bearer/i;
+const PAYMENT_RUN = /stripe|billing|checkout|payment|entitlement|jusspay/i;
+const INTERRUPTED = new Set(['cancelled','timed_out','action_required','startup_failure','stale']);
+
+function classifyCurrentBlocker(run) {
+  if (run.status !== 'completed' || run.conclusion === 'success') return null;
+  let disposition = 'failure-review';
+  let recommendedOwner = 'Chief / PromptOS';
+
+  if (SECURITY_RUN.test(run.name)) {
+    disposition = 'security-or-authority-review';
+    recommendedOwner = 'Founder Control Room / Protect Me Model Two';
+  } else if (PAYMENT_RUN.test(run.name)) {
+    disposition = 'payment-review';
+    recommendedOwner = 'Founder Control Room / JussPay';
+  } else if (INTERRUPTED.has(run.conclusion)) {
+    disposition = 'interrupted-review';
+    recommendedOwner = 'Founder Control Room';
+  } else if (run.conclusion === 'skipped' || run.conclusion === 'neutral') {
+    disposition = 'conditional-review';
+    recommendedOwner = 'Founder Control Room / SOL';
+  }
+
+  return {
+    runId: run.id,
+    attempt: run.attempt,
+    workflow: run.name,
+    conclusion: run.conclusion,
+    disposition,
+    recommendedOwner,
+    mutationAuthorized: false,
+    retryAuthorized: false,
+    mergeAuthorized: false,
+    deployAuthorized: false,
+  };
+}
+
 export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
   if (
     !/^[a-f0-9]{40}$/.test(expectedHead) ||
@@ -49,6 +86,7 @@ export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
   }
 
   const observations = [...unique.values()];
+  let currentHeadRuns = [];
   const byCommit = commits.map(sha => {
     const attempts = observations.filter(run => run.sha === sha);
     const latest = new Map();
@@ -56,6 +94,8 @@ export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
       if (!latest.has(run.id) || latest.get(run.id).attempt < run.attempt) latest.set(run.id, run);
     }
     const current = [...latest.values()];
+    if (sha === expectedHead) currentHeadRuns = current;
+
     const state = !current.length
       ? 'UNKNOWN_NO_RUNS'
       : current.some(run => run.status === 'completed' && run.conclusion !== 'success')
@@ -67,12 +107,27 @@ export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
     return { sha, state, runAttempts: attempts };
   });
 
+  const currentHeadBlockers = currentHeadRuns
+    .map(classifyCurrentBlocker)
+    .filter(Boolean);
+
   return {
     contract: 'juss/ci-history-observation@v1',
     head: expectedHead,
     coverage: issues.length ? 'INCOMPLETE' : 'OBSERVED_SCOPE_ONLY',
     gaps: [...new Set(issues)],
     commits: byCommit,
+    currentHead: {
+      sha: expectedHead,
+      state: byCommit.find(commit => commit.sha === expectedHead)?.state ?? 'UNKNOWN_NO_RUNS',
+      blockerCount: currentHeadBlockers.length,
+      blockers: currentHeadBlockers,
+      pendingCount: currentHeadRuns.filter(run => run.status !== 'completed').length,
+      mutationAuthorized: false,
+      retryAuthorized: false,
+      mergeAuthorized: false,
+      deployAuthorized: false,
+    },
     historicalNonSuccess: observations.filter(
       run => run.status === 'completed' && run.conclusion !== 'success',
     ),
