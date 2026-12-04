@@ -40,6 +40,10 @@ def check_source_recovery(r):
 
 
 def check(r):
+    if not isinstance(r, dict):
+        return ["invalid runtime receipt"]
+    if any(key in r for key in ("source", "target", "runtimeVerified", "mutationAuthorized")):
+        return check_source_recovery(r)
     errs = []
     slots = r.get("slots", {})
     for name, s in slots.items():
