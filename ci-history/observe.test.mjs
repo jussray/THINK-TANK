@@ -68,3 +68,38 @@ test('collector rejects head movement and preserves prior rerun attempts', async
     /head_moved/,
   );
 });
+
+
+test('current-head failure classification remains non-authorizing and owner-scoped', () => {
+  const head='d'.repeat(40);
+  const security={id:10,run_attempt:1,head_sha:head,name:'Security Gates',status:'completed',conclusion:'failure'};
+  const payment={id:11,run_attempt:1,head_sha:head,name:'Billing Contract',status:'completed',conclusion:'failure'};
+  const cancelled={id:12,run_attempt:1,head_sha:head,name:'Playwright',status:'completed',conclusion:'cancelled'};
+  const receipt=summarizeHistory(head,[head],[security,payment,cancelled]);
+
+  assert.equal(receipt.currentHead.sha,head);
+  assert.equal(receipt.currentHead.blockerCount,3);
+  assert.deepEqual(receipt.currentHead.blockers.map(x=>x.disposition),[
+    'security-or-authority-review',
+    'payment-review',
+    'interrupted-review',
+  ]);
+  assert.equal(receipt.currentHead.blockers[0].recommendedOwner,'Founder Control Room / Protect Me Model Two');
+  assert.equal(receipt.currentHead.blockers[1].recommendedOwner,'Founder Control Room / JussPay');
+  for(const blocker of receipt.currentHead.blockers){
+    assert.equal(blocker.mutationAuthorized,false);
+    assert.equal(blocker.retryAuthorized,false);
+    assert.equal(blocker.mergeAuthorized,false);
+    assert.equal(blocker.deployAuthorized,false);
+  }
+});
+
+test('historical failed attempt does not remain a current blocker after a later success attempt', () => {
+  const head='e'.repeat(40);
+  const fail={id:20,run_attempt:1,head_sha:head,name:'CI',status:'completed',conclusion:'failure'};
+  const green={...fail,run_attempt:2,conclusion:'success'};
+  const receipt=summarizeHistory(head,[head],[fail,green]);
+  assert.equal(receipt.historicalNonSuccess.length,1);
+  assert.equal(receipt.currentHead.blockerCount,0);
+  assert.deepEqual(receipt.currentHead.blockers,[]);
+});
