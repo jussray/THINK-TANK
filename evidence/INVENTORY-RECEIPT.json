@@ -1,0 +1,11 @@
+{
+  "application": "THINK-TANK",
+  "repository": "jussray/THINK-TANK",
+  "commitSHA": "74651e36c79ca223f102669ef92aa37df1e07d72",
+  "criterion": "Ecosystem onboarding inventory: repository inventoried at an exact head with root structure and component presence read from the portfolio audit matrix; staged export set generated from the house skill sources.",
+  "observedAt": "2026-12-02T13:32:47Z",
+  "evidenceHash": "4f2966b583444d500f1a5c8219bc4ef36c4ddd7ee05225b630f6ef74396ba904",
+  "evidenceSource": "Portfolio audit lane matrix (matrix-re-audit.json) \u2014 GitHub connector readbacks at the named head; exact payload preserved in matrix-re-audit.json",
+  "status": "VERIFIED",
+  "authorizationGranted": false
+}
