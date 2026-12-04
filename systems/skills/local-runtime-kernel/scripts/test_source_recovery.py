@@ -27,3 +27,12 @@ class SourceRecoveryTests(unittest.TestCase):
         r["source"]["content"] = "not receipt metadata"
         self.assertTrue(check_source_recovery(r))
         self.assertTrue(check_source_recovery(None))
+
+    def test_default_checker_cannot_bypass_recovery_flags(self):
+        from check_receipt import check
+        r = receipt()
+        self.assertEqual(check(r), [])
+        r['mutationAuthorized'] = True
+        self.assertTrue(check(r))
+        self.assertTrue(check({'source': {}, 'runtimeVerified': True}))
+        self.assertTrue(check(None))
