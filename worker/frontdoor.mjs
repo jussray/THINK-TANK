@@ -27,13 +27,14 @@ export default {
     const publicRoute = PUBLIC_PAGES.has(url.pathname) || PUBLIC_FILES.has(url.pathname);
     let session;
     if (!publicRoute) {
-      const check = new Request(new URL('/api/auth/me', url), {headers: {Cookie: request.headers.get('Cookie') || ''}});
-      session = await api(check, env, '/api/auth/me');
+      const check = new Request(new URL('/api/access', url), {headers: {Cookie: request.headers.get('Cookie') || ''}});
+      session = await api(check, env, '/api/access');
       if (session.status !== 200) {
         const headers = new Headers();
         privateHeaders(headers);
         sessionCookies(headers, session.headers);
-        if (session.status !== 401) return new Response('Account service unavailable', {status: 503, headers});
+        if (session.status === 402) return new Response('An active Think Tank subscription is required. Your account remains signed in.', {status: 402, headers});
+        if (session.status !== 401) return new Response('Account or subscription verification unavailable', {status: 503, headers});
         if (url.pathname.startsWith('/app/') || url.pathname.startsWith('/assets/')) return new Response('Sign in required', {status: 401, headers});
         headers.set('Location', '/signin.html');
         return new Response(null, {status: 303, headers});
