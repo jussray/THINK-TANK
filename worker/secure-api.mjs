@@ -6,7 +6,7 @@ const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
 const COOKIE_REFRESH = '__Host-tt_refresh';
 const COOKIE_OAUTH = '__Host-tt_oauth';
-const OAUTH_PROVIDERS = Object.freeze({ google: 'THINK_TANK_GOOGLE_AUTH_ENABLED', apple: 'THINK_TANK_APPLE_AUTH_ENABLED' });
+const OAUTH_PROVIDERS = Object.freeze({ google: 'THINK_TANK_GOOGLE_AUTH_ENABLED', apple: 'THINK_TANK_APPLE_AUTH_ENABLED', chatgpt: 'THINK_TANK_CHATGPT_AUTH_ENABLED' });
 function providerEnabled(env, provider) {
   return Object.hasOwn(OAUTH_PROVIDERS, provider) && env[OAUTH_PROVIDERS[provider]] === 'true';
 }
@@ -22,7 +22,7 @@ async function availableProviders(env) {
   const enabled = Object.keys(OAUTH_PROVIDERS).filter(p => providerEnabled(env, p));
   if (!enabled.length) return [];
   const settings = await upstream(env, '/auth/v1/settings', 'GET');
-  return settings.ok ? enabled.filter(p => settings.body?.external?.[p] === true) : [];
+  return settings.ok ? enabled.filter(p => settings.body?.external?.[p === 'chatgpt' ? 'custom:chatgpt' : p] === true) : [];
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEFAULT_ORIGIN = 'https://thinktank.jussco.company';
@@ -158,7 +158,7 @@ export async function api(request, env, pathname) {
       const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       const authorize = new URL(env.SUPABASE_URL + '/auth/v1/authorize');
-      authorize.searchParams.set('provider', provider);
+      authorize.searchParams.set('provider', provider === 'chatgpt' ? 'custom:chatgpt' : provider);
       authorize.searchParams.set('redirect_to', origin + '/api/auth/oauth/callback');
       authorize.searchParams.set('code_challenge', challenge);
       authorize.searchParams.set('code_challenge_method', 's256');
