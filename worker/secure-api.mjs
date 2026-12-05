@@ -106,6 +106,7 @@ async function upstream(env, path, method, data, bearer) {
 async function verifiedUser(env, token) {
   if (!token) return null;
   const response = await upstream(env, '/auth/v1/user', 'GET', undefined, token);
+  if (response.status === 429 || response.status >= 500) throw new Error('Account provider temporarily unavailable');
   const user = response.body;
   return response.ok && typeof user?.id === 'string' && UUID.test(user.id) && user.email_confirmed_at ? user : null;
 }
@@ -116,6 +117,7 @@ async function authenticate(request, env) {
   if (current) return { user: current, token: access, set: [] };
   if (!stored[COOKIE_REFRESH]) return null;
   const refreshed = await upstream(env, '/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: stored[COOKIE_REFRESH] });
+  if (refreshed.status === 429 || refreshed.status >= 500) throw new Error('Account provider temporarily unavailable');
   if (!refreshed.ok || !refreshed.body?.access_token || !refreshed.body?.refresh_token) return null;
   const user = await verifiedUser(env, refreshed.body.access_token);
   return user ? { user, token: refreshed.body.access_token, set: sessionCookies(refreshed.body) } : null;
