@@ -27,7 +27,7 @@ async function withMock(fn) {
     const user=access==='goodA'?A:access==='goodB'?B:null;
     calls.push({method:opt.method,path:url.pathname,access});
     if(url.pathname==='/auth/v1/user') return user?Response.json({id:user,email:'confirmed@example.test',email_confirmed_at:'2026-01-01'}):Response.json({error:'denied'},{status:401});
-    if(url.pathname==='/auth/v1/settings')return Response.json({external:{google:true,apple:false}});
+    if(url.pathname==='/auth/v1/settings')return Response.json({external:{google:true,apple:false,'custom:chatgpt':true}});
     if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='pkce'){
       const payload=JSON.parse(opt.body);
       if(payload.auth_code !== 'fixture-code' || !/^[A-Za-z0-9_-]{43}$/.test(payload.code_verifier))return Response.json({error:'invalid code'},{status:400});
@@ -215,6 +215,33 @@ test('social providers fail closed and honor upstream provider settings', async(
   const cross=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'google',accountConsent:true},null,{Origin:'https://evil.example'}),active);
   assert.equal(cross.status,403);
 }));
+
+test('ChatGPT sign-in requires explicit provider readiness and consent', async()=>withMock(async()=>{
+  const disabled=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),env);
+  assert.deepEqual(await disabled.json(),{providers:[]});
+  const active={...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'};
+  const available=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),active);
+  assert.deepEqual(await available.json(),{providers:['chatgpt']});
+  const blocked=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:false},null),active);
+  assert.equal(blocked.status,400);
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:true},null),active);
+  assert.equal(started.status,200);
+  const target=new URL((await started.json()).url);
+  assert.equal(target.origin,env.SUPABASE_URL);
+  assert.equal(target.searchParams.get('provider'),'custom:chatgpt');
+  const pending=started.headers.get('set-cookie').split(';')[0];
+  const response=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+  assert.equal(response.headers.get('location'),'/workspace.html');
+  assert.match(response.headers.get('set-cookie'),/__Host-tt_access=goodA/);
+}));
+test('ChatGPT provider remains hidden without upstream enablement',async()=>{
+  const previous=globalThis.fetch;
+  try {
+    globalThis.fetch=async()=>Response.json({external:{google:true}});
+    const response=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),{...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'});
+    assert.deepEqual(await response.json(),{providers:[]});
+  } finally {globalThis.fetch=previous;}
+});
 
 test('social PKCE callback exchanges only browser-bound codes and returns verified HttpOnly session',async()=>withMock(async({calls})=>{
   const active={...env,THINK_TANK_GOOGLE_AUTH_ENABLED:'true'};
