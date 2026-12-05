@@ -6,7 +6,22 @@ const SITE = 'https://thinktank.jussco.company';
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const IDEA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+function billing(status='active'){
+  return {fetch:async request=>{
+    assert.equal(request.url,'https://jusspay.jussco.company/entitlements/thinktank');
+    const token=request.headers.get('authorization');
+    const userId=token==='Bearer goodA'?A:token==='Bearer goodB'?B:null;
+    if(!userId)return new Response(null,{status:401});
+    if(status==='unavailable')return new Response(null,{status:503});
+    return Response.json({subject:'https://auth-example.supabase.co/auth/v1#'+(status==='wrong-user'?B:userId),
+      product:status==='wrong-product'?'chief':'thinktank',entitlement:'thinktank.fixture_access',mode:'live',
+      status:status==='inactive'?'inactive':'active',
+      ...(status==='inactive'?{}:{paidThrough:status==='expired'?1:Math.floor(Date.now()/1000)+3600})});
+  }};
+}
 const env = {
+  THINK_TANK_ENTITLEMENT_CODE:'thinktank.fixture_access',
+  JUSSPAY:billing(),
   SUPABASE_URL: 'https://auth-example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_only_sufficient_length',
   PUBLIC_ORIGIN: SITE,
@@ -346,3 +361,16 @@ test('transient refresh failure preserves cookies without opening workspace', as
     }
   } finally {globalThis.fetch=previous;}
 });
+
+test('paid product access is separate from identity and checked before workspace or idea storage',async()=>withMock(async({calls,rows})=>{
+  for(const [status,expected] of [['inactive',402],['expired',402],['wrong-user',503],['wrong-product',503],['unavailable',503]]){
+    const e={...env,JUSSPAY:billing(status)};
+    assert.equal((await frontdoor.fetch(req('/api/auth/me'),e)).status,200);
+    assert.equal((await frontdoor.fetch(req('/workspace.html'),e)).status,expected);
+    assert.equal((await frontdoor.fetch(req('/api/ideas','POST',{record:rec()}),e)).status,expected);
+    assert.equal(rows.size,0);
+    assert.ok(!calls.some(x=>x.path.startsWith('/rest/')));
+  }
+  assert.equal((await frontdoor.fetch(req('/workspace.html'),{...env,JUSSPAY:undefined})).status,503);
+  assert.equal((await frontdoor.fetch(req('/workspace.html'),env)).status,200);
+}));
