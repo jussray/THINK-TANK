@@ -26,7 +26,7 @@ async function withMock(fn) {
     const access=headers.get('Authorization')?.split(' ')[1];
     const user=access==='goodA'?A:access==='goodB'?B:null;
     calls.push({method:opt.method,path:url.pathname,access});
-    if(url.pathname==='/auth/v1/user') return user?Response.json({id:user,email:'confirmed@example.test',email_confirmed_at:'2026-01-01'}):Response.json({error:'denied'},{status:401});
+    if(url.pathname==='/auth/v1/user') return user?Response.json({id:user,email:'confirmed@example.test',email_confirmed_at:'2026-01-01',identities:[{provider:'custom:chatgpt'},{provider:'google'}]}):Response.json({error:'denied'},{status:401});
     if(url.pathname==='/auth/v1/settings')return Response.json({external:{google:true,apple:false,'custom:chatgpt':true}});
     if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='pkce'){
       const payload=JSON.parse(opt.body);
@@ -233,6 +233,23 @@ test('ChatGPT sign-in requires explicit provider readiness and consent', async()
   const response=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
   assert.equal(response.headers.get('location'),'/workspace.html');
   assert.match(response.headers.get('set-cookie'),/__Host-tt_access=goodA/);
+}));
+test('ChatGPT callback rejects an account with no matching provider identity',async()=>withMock(async()=>{
+  const active={...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'};
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:true},null),active);
+  const pending=started.headers.get('set-cookie').split(';')[0];
+  const original=globalThis.fetch;
+  try{
+    for(const identities of [undefined,[],[{provider:'google'}]]){
+      globalThis.fetch=async(raw,options)=>{
+        if(new URL(raw).pathname==='/auth/v1/user')return Response.json({id:A,email:'confirmed@example.test',email_confirmed_at:'2026-01-01',identities});
+        return original(raw,options);
+      };
+      const response=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+      assert.equal(response.headers.get('location'),'/signin.html?social=unavailable');
+      assert.doesNotMatch(response.headers.get('set-cookie'),/__Host-tt_access=/);
+    }
+  }finally{globalThis.fetch=original;}
 }));
 test('ChatGPT callback denies a provider disabled after sign-in begins',async()=>withMock(async({calls})=>{
   const active={...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'};
