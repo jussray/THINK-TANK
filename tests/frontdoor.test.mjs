@@ -432,3 +432,36 @@ test('research bindings preserve the current private AI release and default to d
   assert.equal(cf.workers_dev, false);
   assert.equal(cf.preview_urls, false);
 });
+
+
+test('upstream auth outage preserves cookies and fails closed', async()=>{
+  const previous=globalThis.fetch;
+  try {
+    for(const status of [429,503]) {
+      globalThis.fetch=async()=>Response.json({error:'temporary failure'},{status});
+      for(const path of ['/api/auth/me','/workspace.html']) {
+        const r=await frontdoor.fetch(req(path),env);
+        assert.equal(r.status,503,path);
+        assert.equal(r.headers.get('set-cookie'),null,path);
+        assert.match(r.headers.get('cache-control'),/no-store/);
+      }
+    }
+  } finally {globalThis.fetch=previous;}
+});
+test('transient refresh failure preserves cookies without opening workspace', async()=>{
+  const previous=globalThis.fetch;
+  try {
+    for(const status of [429,503]) {
+      globalThis.fetch=async raw=>{
+        const url=new URL(raw);
+        if(url.pathname==='/auth/v1/user')return Response.json({error:'expired'},{status:401});
+        assert.equal(url.searchParams.get('grant_type'),'refresh_token');
+        return Response.json({error:'temporary failure'},{status});
+      };
+      const r=await frontdoor.fetch(req('/workspace.html','GET',undefined,'expired',{Cookie:'__Host-tt_access=expired; __Host-tt_refresh=refreshA'}),env);
+      assert.equal(r.status,503);
+      assert.equal(r.headers.get('set-cookie'),null);
+      assert.match(r.headers.get('cache-control'),/no-store/);
+    }
+  } finally {globalThis.fetch=previous;}
+});
