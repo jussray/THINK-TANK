@@ -10,7 +10,8 @@ export function normalizeCandidateUrl(raw) {
   try {
     const url = new URL(raw);
     const host = url.hostname.toLowerCase();
-    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+    const credentialFreeAuthority = url.href.startsWith(url.protocol + '//' + url.host);
+    if (url.protocol !== 'https:' || !credentialFreeAuthority || url.port ||
         !host.includes('.') || host.endsWith('.') || host.endsWith('.local') ||
         host.endsWith('.internal') || host.endsWith('.localhost') ||
         /^[0-9.]+$/.test(host) || host.startsWith('[')) return null;
