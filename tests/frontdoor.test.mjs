@@ -234,6 +234,29 @@ test('ChatGPT sign-in requires explicit provider readiness and consent', async()
   assert.equal(response.headers.get('location'),'/workspace.html');
   assert.match(response.headers.get('set-cookie'),/__Host-tt_access=goodA/);
 }));
+test('ChatGPT callback denies a provider disabled after sign-in begins',async()=>withMock(async({calls})=>{
+  const active={...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'};
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:true},null),active);
+  assert.equal(started.status,200);
+  const pending=started.headers.get('set-cookie').split(';')[0];
+  const original=globalThis.fetch;
+  let exchanges=0;
+  globalThis.fetch=async(raw,options)=>{
+    const url=new URL(raw);
+    if(url.pathname==='/auth/v1/settings')return Response.json({external:{'custom:chatgpt':false}});
+    if(url.pathname==='/auth/v1/token')exchanges++;
+    return original(raw,options);
+  };
+  try {
+    const denied=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+    assert.equal(denied.status,303);
+    assert.equal(denied.headers.get('location'),'/signin.html?social=unavailable');
+    assert.doesNotMatch(denied.headers.get('set-cookie'),/__Host-tt_access/);
+    assert.equal(exchanges,0);
+    assert.equal(calls.filter(c=>c.path==='/auth/v1/token').length,0);
+  } finally {globalThis.fetch=original;}
+}));
+
 test('ChatGPT provider remains hidden without upstream enablement',async()=>{
   const previous=globalThis.fetch;
   try {
