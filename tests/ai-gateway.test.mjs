@@ -20,6 +20,12 @@ function env(extra={}) {
     SUPABASE_URL:'https://auth-example.supabase.co',
     SUPABASE_PUBLISHABLE_KEY:'sb_publishable_mock_only_sufficient_length',
     PUBLIC_ORIGIN:SITE,
+    THINK_TANK_ENTITLEMENT_CODE:'thinktank.fixture_access',
+    JUSSPAY:{fetch:async request=>{
+      const token=request.headers.get('authorization');
+      const id=token==='Bearer owner'?OWNER:token==='Bearer stranger'?STRANGER:null;
+      return id?Response.json({subject:'https://auth-example.supabase.co/auth/v1#'+id,product:'thinktank',entitlement:'thinktank.fixture_access',mode:'live',status:'active',paidThrough:Math.floor(Date.now()/1000)+3600}):new Response(null,{status:401});
+    }},
     THINK_TANK_AI_ENABLED:'true',
     ANTHROPIC_API_KEY:'test-placeholder-only',
     THINK_TANK_AI_MODEL:'test-model',
