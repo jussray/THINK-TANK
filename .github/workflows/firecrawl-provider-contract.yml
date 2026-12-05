@@ -1,0 +1,24 @@
+name: Firecrawl provider contract
+on:
+  pull_request:
+    paths:
+      - 'tools/firecrawl/**'
+      - 'revival/ai/firecrawl-*.mjs'
+      - 'revival/ai/exa-*.mjs'
+      - 'worker/**'
+      - 'assets/cloud-vault.js'
+      - 'tests/scripts/research-provider-ui.test.js'
+      - 'tests/frontdoor.test.mjs'
+      - 'wrangler.frontdoor.jsonc'
+      - '.github/workflows/firecrawl-provider-contract.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/firecrawl/provider.test.mjs revival/ai/firecrawl-research.test.mjs revival/ai/firecrawl-pilot.test.mjs revival/ai/exa-research.test.mjs tests/frontdoor.test.mjs tests/scripts/research-provider-ui.test.js

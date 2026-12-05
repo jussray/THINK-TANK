@@ -66,6 +66,8 @@ test('sign out removes private AI drafts and ignores late responses',async({page
   await expect(page.getByText('Signed out of the cloud vault.',{exact:false})).toBeVisible();
   release();
   await response;
-  await expect(page.locator('#cloudVault section')).toBeHidden();
+  const aiDraftResult=page.locator('#cloudVault section[aria-live="polite"]');
+  await expect(aiDraftResult).toHaveCount(1);
+  await expect(aiDraftResult).toBeHidden();
   await expect(page.getByText('Private late response')).toHaveCount(0);
 });
