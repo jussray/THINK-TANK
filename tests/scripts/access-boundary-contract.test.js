@@ -73,3 +73,12 @@ test('reject removal of public exemption and overlapping Worker destinations', a
   overlap.originApp.destinations[0].worker_id = 'public-worker';
   assert.throws(() => assertAccessBoundary(overlap), /distinct/i);
 });
+
+
+test('independent live version audit executes after a completed access audit without weakening protected triggers', () => {
+  const workflow = require('node:fs').readFileSync('.github/workflows/access-boundary-audit.yml', 'utf8');
+  assert.ok(workflow.includes("      - name: Read-only Cloudflare Access policy audit\n        id: access-policy-audit\n"));
+  assert.ok(workflow.includes("      - name: Verify active front-door version and account binding consistency\n        if: ${{ !cancelled() && (steps.access-policy-audit.outcome == 'success' || steps.access-policy-audit.outcome == 'failure') }}\n"));
+  assert.ok(workflow.includes("if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')"));
+  assert.ok(!workflow.includes('continue-on-error: true'));
+});

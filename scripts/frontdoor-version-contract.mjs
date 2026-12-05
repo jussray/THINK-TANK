@@ -29,20 +29,35 @@ export function inspectFrontdoorVersion({deployments,settings,version}){
     !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(configured.get("SUPABASE_URL")?.text||"")||
     (configured.get("SUPABASE_PUBLISHABLE_KEY")?.text||"").length<20)throw new Error("Required account configuration is unavailable or malformed");
   if(configured.size!==deployed.size)throw bindingSetDrift();
-  const rate=configured.get("AI_RATE_LIMIT");
-  if(rate?.type!=="ratelimit"||rate.namespace_id!=="20261125"||rate.simple?.limit!==5||rate.simple?.period!==60||(rate.simple?.mitigation_timeout??0)!==0)throw new Error("Required AI rate-limit binding is unavailable or malformed");
-  const receipts=configured.get("AI_RECEIPTS");
-  if(receipts?.type!=="durable_object_namespace"||receipts.class_name!=="AiReceipts"||typeof receipts.namespace_id!=="string"||!receipts.namespace_id.trim()||
-    (receipts.script_name!=null&&receipts.script_name!=="think-tank-public-front-door")||(receipts.environment!=null&&receipts.environment!=="production")||receipts.dispatch_namespace!=null)throw new Error("Required AI receipt binding is unavailable or malformed");
+  const requiredTypes={APP:"service",PUBLIC_ORIGIN:"plain_text",SUPABASE_URL:"plain_text",SUPABASE_PUBLISHABLE_KEY:"plain_text",
+    AI_RECEIPTS:"durable_object_namespace",FIRECRAWL_RESEARCH_BUDGET:"durable_object_namespace",AI_RATE_LIMIT:"ratelimit",
+    TT_FIRECRAWL_ENABLED:"plain_text",TT_EXA_ENABLED:"plain_text"};
+  for(const [name,type] of Object.entries(requiredTypes)){
+    if(configured.get(name)?.type!==type||deployed.get(name)?.type!==type)throw new Error("Required front-door binding missing or wrong type: "+name);
+  }
+  for(const name of ["TT_FIRECRAWL_ENABLED","TT_EXA_ENABLED"]){
+    if(!["true","false"].includes(configured.get(name).text))throw new Error("Invalid research feature flag: "+name);
+  }
   for(const [name,b] of configured){
     const d=deployed.get(name);
     if(!d)throw bindingSetDrift();
     if(b.type!==d.type)throw new Error("Active binding type differs for "+name);
     if(b.type==="service"&&(b.service!==d.service||b.environment!==d.environment||b.entrypoint!==d.entrypoint))throw new Error("Active service binding differs");
     if(b.type==="plain_text"&&(typeof b.text!=="string"||b.text!==d.text))throw new Error("Active text binding value cannot be verified");
-    if(b.type==="ratelimit"&&(name!=="AI_RATE_LIMIT"||b.namespace_id!==d.namespace_id||b.simple?.limit!==d.simple?.limit||b.simple?.period!==d.simple?.period||(b.simple?.mitigation_timeout??0)!==(d.simple?.mitigation_timeout??0)))throw new Error("Active AI rate-limit binding differs");
-    if(b.type==="durable_object_namespace"&&(name!=="AI_RECEIPTS"||b.class_name!==d.class_name||b.namespace_id!==d.namespace_id||b.script_name!==d.script_name||b.environment!==d.environment||b.dispatch_namespace!==d.dispatch_namespace))throw new Error("Active AI receipt binding differs");
-    if(!["service","plain_text","ratelimit","durable_object_namespace"].includes(b.type))throw new Error("Binding type requires an explicit verification rule");
+    if(b.type==="durable_object_namespace"){
+      const expectedClass={AI_RECEIPTS:"AiReceipts",FIRECRAWL_RESEARCH_BUDGET:"FirecrawlResearchBudget"}[name];
+      if(!expectedClass||b.class_name!==expectedClass||d.class_name!==expectedClass||
+        !/^[a-f0-9]{32}$/i.test(b.namespace_id||"")||
+        (b.script_name!=null&&b.script_name!=="think-tank-public-front-door")||
+        (b.environment!=null&&b.environment!=="production")||b.dispatch_namespace!=null||
+        ["namespace_id","script_name","environment","dispatch_namespace"].some(k=>b[k]!==d[k]))throw new Error("Active Durable Object binding differs or is unverified");
+    }
+    if(b.type==="ratelimit"){
+      if(name!=="AI_RATE_LIMIT"||b.namespace_id!=="20261125"||d.namespace_id!==b.namespace_id||
+        b.simple?.limit!==5||b.simple?.period!==60||d.simple?.limit!==b.simple.limit||
+        d.simple?.period!==b.simple.period||(b.simple?.mitigation_timeout??0)!==0||(d.simple?.mitigation_timeout??0)!==0)throw new Error("Active rate limit binding differs or is unverified");
+    }
+    if(!["service","plain_text","durable_object_namespace","ratelimit"].includes(b.type))throw new Error("Binding type requires an explicit verification rule");
   }
   return {status:"configuration-consistent",activeVersion:version.id,bindingCount:configured.size};
 }
