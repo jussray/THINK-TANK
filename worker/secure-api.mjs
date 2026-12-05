@@ -175,6 +175,8 @@ export async function api(request, env, pathname) {
           !providerEnabled(env, provider) || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '') ||
           !code || code.length > 1024 || url.searchParams.has('error')) return fail();
       try {
+        // Recheck ChatGPT readiness before exchanging a pending code: provider approval may have changed since start.
+        if (provider === 'chatgpt' && !(await availableProviders(env)).includes(provider)) return fail();
         const exchanged = await upstream(env, '/auth/v1/token?grant_type=pkce', 'POST', { auth_code: code, code_verifier: verifier });
         if (!exchanged.ok || !exchanged.body?.access_token || !exchanged.body?.refresh_token ||
             !(await verifiedUser(env, exchanged.body.access_token))) return fail();
