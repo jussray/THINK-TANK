@@ -15,12 +15,20 @@ export function inspectFrontdoorVersion({deployments,settings,version}){
   }
   const configured=index(settings?.bindings);
   const deployed=index(version.resources?.bindings);
+  function bindingSetDrift(){
+    const currentOnly=[...configured.keys()].filter(name=>!deployed.has(name)).sort();
+    const activeOnly=[...deployed.keys()].filter(name=>!configured.has(name)).sort();
+    return new Error(
+      "Front-door binding set drift: current-only="+(currentOnly.join(",")||"none")
+      +"; active-only="+(activeOnly.join(",")||"none")
+    );
+  }
   const app=configured.get("APP");
   if(app?.type!=="service"||app.service!=="think-tank"||app.environment!=="production")throw new Error("Unexpected APP service target");
   if(configured.get("PUBLIC_ORIGIN")?.text!=="https://thinktank.jussco.company"||
     !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(configured.get("SUPABASE_URL")?.text||"")||
     (configured.get("SUPABASE_PUBLISHABLE_KEY")?.text||"").length<20)throw new Error("Required account configuration is unavailable or malformed");
-  if(configured.size!==deployed.size)throw new Error("Current settings and active version expose different binding sets");
+  if(configured.size!==deployed.size)throw bindingSetDrift();
   const requiredTypes={APP:"service",PUBLIC_ORIGIN:"plain_text",SUPABASE_URL:"plain_text",SUPABASE_PUBLISHABLE_KEY:"plain_text",
     AI_RECEIPTS:"durable_object_namespace",FIRECRAWL_RESEARCH_BUDGET:"durable_object_namespace",AI_RATE_LIMIT:"ratelimit",
     TT_FIRECRAWL_ENABLED:"plain_text",TT_EXA_ENABLED:"plain_text"};
@@ -32,7 +40,8 @@ export function inspectFrontdoorVersion({deployments,settings,version}){
   }
   for(const [name,b] of configured){
     const d=deployed.get(name);
-    if(!d||b.type!==d.type)throw new Error("Current settings and active version expose different binding sets");
+    if(!d)throw bindingSetDrift();
+    if(b.type!==d.type)throw new Error("Active binding type differs for "+name);
     if(b.type==="service"&&(b.service!==d.service||b.environment!==d.environment||b.entrypoint!==d.entrypoint))throw new Error("Active service binding differs");
     if(b.type==="plain_text"&&(typeof b.text!=="string"||b.text!==d.text))throw new Error("Active text binding value cannot be verified");
     if(b.type==="durable_object_namespace"){
