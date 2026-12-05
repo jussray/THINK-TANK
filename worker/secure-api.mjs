@@ -1,6 +1,7 @@
 import '../app/contracts/runtime-contracts.js';
 import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
 import { receiptKey } from './ai-receipts.mjs';
+import { paidAccess } from './paid-access.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
@@ -218,6 +219,10 @@ export async function api(request, env, pathname) {
     const session = await authenticate(request, env);
     if (!session) return result({ error: 'Sign in required', ...(pathname === '/api/auth/me' ? {service: 'think-tank-auth-v1'} : {}) }, 401, clearCookies());
     if (pathname === '/api/auth/me' && method === 'GET') return result({ service: 'think-tank-auth-v1', user: safeMember(session.user) }, 200, session.set);
+    const paid = await paidAccess(env, session);
+    if (paid === 'unavailable') return result({error:'Subscription verification unavailable',code:'BILLING_UNAVAILABLE'},503,session.set);
+    if (paid !== 'active') return result({error:'An active Think Tank subscription is required',code:'SUBSCRIPTION_REQUIRED'},402,session.set);
+    if (pathname === '/api/access' && method === 'GET') return result({access:'active'},200,session.set);
     if (pathname === '/api/ai/status' && method === 'GET') {
       return result({
         enabled: env.THINK_TANK_AI_ENABLED === 'true' &&
