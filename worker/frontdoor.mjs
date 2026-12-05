@@ -1,5 +1,6 @@
 export { AiReceipts } from './ai-receipts.mjs';
 import { api } from './secure-api.mjs';
+export { FirecrawlResearchBudget } from '../revival/ai/firecrawl-pilot.mjs';
 // Only the marketing entrance and account entry are anonymous. All other assets require a verified account.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; worker-src 'none'; manifest-src 'none'";
 const PUBLIC_PAGES = new Set(['/', '/landing', '/landing.html', '/signin', '/signin.html', '/create-account', '/create-account.html']);

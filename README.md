@@ -229,3 +229,28 @@ The existing Workers Builds integration deploys the static origin from main, not
 ### Code scanning release gate
 
 The CodeQL workflow scans JavaScript and TypeScript on pull requests targeting main and pushes to main, using pinned actions and scoped security-event upload permission. A successful scan and uploaded analysis are required evidence, not a substitute for reviewing reported alerts. GitHub's Governance ruleset remains unchanged. If repository default setup is already enabled, reconcile the scanning configuration through an authorized administrator before activating advanced setup; do not disable protection to merge.
+
+
+## Firecrawl market research — disabled pilot
+
+The PR adds a same-origin `POST /api/research/market` Worker route. It requires a verified account session, a server-configured owner allowlist, explicit consent and an enumerated public topic (`retail`, `education`, `productivity`, `entertainment` or `accessibility`). Private idea text is not accepted. A SQLite Durable Object reserves one global attempt per UTC day before the provider call; this is not a per-user credit ledger. Returned candidates are untrusted, `UNKNOWN`, non-authorizing and do not mutate the Idea Record.
+
+The front-door Worker configuration defaults `TT_FIRECRAWL_ENABLED` to `false`. Activation requires the server-held `FIRECRAWL_API_KEY`, server-configured `TT_FIRECRAWL_OWNER_IDS`, and the `FIRECRAWL_RESEARCH_BUDGET` Durable Object binding and migration. ChatGPT plugin authentication does not supply an application credential. Do not put credentials or account identifiers in source, browser storage or client requests. Keep the pilot disabled until authorized staging verification, approved budget, deployment readback and explicit activation approval. The production Worker inspection on 2026-12-01 returned no Firecrawl bindings or secret names.
+
+The dedicated provider CI runs the provider, research seam, budget pilot and front-door regression tests. On predecessor head `27fcaf09bbacf9697cf44bd6ddd8c0c3b0c3e809`, GitHub reported all four returned PR workflows successful, including the expanded provider contract. That receipt is historical after any head change and does not establish live execution, deployment or approval. Run the same contract against the new head before merge.
+
+Supabase authentication and vault requests reject upstream redirects. The front-door regression fixture covers failure without forwarding an authenticated request to a different destination. This is source-level protection; no real credential or upstream redirect was used for the test fixture.
+
+The private vault checks authenticated `GET /api/research/status` to expose only configured owner research controls. The user explicitly selects a catalog topic and consents before POST; no private idea fields are submitted. Results are displayed as plain text unverified candidates without changing the Idea Record. Status never calls the provider or consumes budget. UI browser proof and activation remain pending.
+
+## Exa public research adapter (candidate only)
+
+The isolated `revival/ai/exa-research.mjs` adapter uses Exa's documented POST search endpoint (https://exa.ai/docs/reference/search), fixed public topic and government-domain allowlists, moderation, a verified tenant principal and host-provided atomic budget reservation. It emits only candidate source references with UNKNOWN verification, never idea mutations or authorization. It does not expose a public route or call Exa from the browser. The host must supply a trusted fetcher and separate provider configuration. No actual credentials, provider access, paid requests, or production wiring are included. The dedicated research contract CI runs mocked response tests; authorized staging, durable quota integration, safety review, exact-head CI, and production approval remain release gates.
+
+### Exa authenticated pilot route (disabled candidate)
+
+`GET /api/research/exa/status` is authenticated and returns only owner-eligible status and approved topics. `POST /api/research/exa` requires the verified session, same-origin JSON, a separately configured `TT_EXA_OWNER_IDS` allowlist, explicit consent, and a successful atomic reservation. The single-account pilot derives its owner scope from the verified account; no claimed tenant or identity is accepted from the browser or sent to Exa. It uses the existing budget Durable Object class with a distinct `global-exa-research-v1` object (one attempt/day globally), not the Firecrawl quota. `TT_EXA_ENABLED=false` is checked in; no API key or owner identifier is provided. This is not a general multi-tenant connector, UI integration, live verification, or authorization to enable the provider. Provider-specific credit approval and release proof remain required.
+
+### Exa private-vault UI candidate
+
+The signed-in cloud vault discovers Firecrawl and Exa independently through same-origin status endpoints. It renders only enabled provider controls with server-approved catalog topics, asks for explicit provider-specific confirmation, submits only topic and consent, rejects unexpected evidence, and clears research controls on sign-out. The UI does not enable a provider, store its results in idea records, retry failed paid requests, or expose credentials. DOM-fixture coverage is not live browser or production proof.

@@ -1,6 +1,8 @@
 import '../app/contracts/runtime-contracts.js';
 import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
 import { receiptKey } from './ai-receipts.mjs';
+import { runMarketResearchPilot } from '../revival/ai/firecrawl-pilot.mjs';
+import { exaPilotStatus, runExaResearchPilot } from '../revival/ai/exa-pilot.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
@@ -104,7 +106,6 @@ async function upstream(env, path, method, data, bearer) {
 async function verifiedUser(env, token) {
   if (!token) return null;
   const response = await upstream(env, '/auth/v1/user', 'GET', undefined, token);
-  if (response.status === 429 || response.status >= 500) throw new Error('Account provider temporarily unavailable');
   const user = response.body;
   return response.ok && typeof user?.id === 'string' && UUID.test(user.id) && user.email_confirmed_at ? user : null;
 }
@@ -115,7 +116,6 @@ async function authenticate(request, env) {
   if (current) return { user: current, token: access, set: [] };
   if (!stored[COOKIE_REFRESH]) return null;
   const refreshed = await upstream(env, '/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: stored[COOKIE_REFRESH] });
-  if (refreshed.status === 429 || refreshed.status >= 500) throw new Error('Account provider temporarily unavailable');
   if (!refreshed.ok || !refreshed.body?.access_token || !refreshed.body?.refresh_token) return null;
   const user = await verifiedUser(env, refreshed.body.access_token);
   return user ? { user, token: refreshed.body.access_token, set: sessionCookies(refreshed.body) } : null;
@@ -206,6 +206,38 @@ export async function api(request, env, pathname) {
     }
     const session = await authenticate(request, env);
     if (!session) return result({ error: 'Sign in required', ...(pathname === '/api/auth/me' ? {service: 'think-tank-auth-v1'} : {}) }, 401, clearCookies());
+    if (pathname === '/api/research/exa/status' && method === 'GET') {
+      return result(exaPilotStatus(session.user, env), 200, session.set);
+    }
+    if (pathname === '/api/research/exa' && method === 'POST') {
+      try {
+        return result(await runExaResearchPilot(body, session.user, env), 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'EXA_INVALID_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({error:'Research request not completed'},status,session.set);
+      }
+    }
+    if (pathname === '/api/research/status' && method === 'GET') {
+      const owners=String(env.TT_FIRECRAWL_OWNER_IDS||'').split(',').map(id=>id.trim());
+      const enabled=env.TT_FIRECRAWL_ENABLED==='true' && typeof env.FIRECRAWL_API_KEY==='string' &&
+        Boolean(env.FIRECRAWL_API_KEY.trim()) && owners.includes(session.user.id) &&
+        typeof env.FIRECRAWL_RESEARCH_BUDGET?.idFromName==='function' && typeof env.FIRECRAWL_RESEARCH_BUDGET?.get==='function';
+      return result({enabled,topics:enabled?['retail','education','productivity','entertainment','accessibility']:[],requiresExplicitConsent:true},200,session.set);
+    }
+    if (pathname === '/api/research/market' && method === 'POST') {
+      if (env.TT_FIRECRAWL_ENABLED !== 'true') return result({ error: 'Research unavailable' }, 503, session.set);
+      try {
+        const observation = await runMarketResearchPilot(body, session.user, env);
+        return result(observation, 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'INVALID_RESEARCH_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({ error: 'Research request not completed' }, status, session.set);
+      }
+    }
     if (pathname === '/api/auth/me' && method === 'GET') return result({ service: 'think-tank-auth-v1', user: safeMember(session.user) }, 200, session.set);
     if (pathname === '/api/ai/status' && method === 'GET') {
       return result({
