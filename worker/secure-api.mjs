@@ -178,8 +178,17 @@ export async function api(request, env, pathname) {
         // Recheck ChatGPT readiness before exchanging a pending code: provider approval may have changed since start.
         if (provider === 'chatgpt' && !(await availableProviders(env)).includes(provider)) return fail();
         const exchanged = await upstream(env, '/auth/v1/token?grant_type=pkce', 'POST', { auth_code: code, code_verifier: verifier });
-        if (!exchanged.ok || !exchanged.body?.access_token || !exchanged.body?.refresh_token ||
-            !(await verifiedUser(env, exchanged.body.access_token))) return fail();
+        const access = exchanged.body?.access_token, refresh = exchanged.body?.refresh_token;
+        if (!exchanged.ok || typeof access !== 'string' || !access || access.length > 16384 ||
+            typeof refresh !== 'string' || !refresh || refresh.length > 16384) return fail();
+        const user = await verifiedUser(env, access);
+        if (!user) return fail();
+        // Defense in depth: PKCE binds the transaction; the returned verified
+        // account must also list the expected provider before session issuance.
+        // This is not proof of privileged founder identity or a paid entitlement.
+        if (provider === 'chatgpt' && (!Array.isArray(user.identities) ||
+            !user.identities.some(identity => identity && typeof identity === 'object' &&
+              identity.provider === 'custom:chatgpt'))) return fail();
         return oauthRedirect('/workspace.html', [clear, ...sessionCookies(exchanged.body)]);
       } catch { return fail(); }
     }
