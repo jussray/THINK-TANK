@@ -74,6 +74,29 @@
           "marker": "node scripts/verify-frontdoor-version.mjs"
         }
       ]
+    },
+    {
+      "id": "historical-ci-observation",
+      "description": "Read-only exact-head observation of pull-request commit workflow history. Failed, cancelled, skipped, queued, foreign-head, incomplete, and contradictory evidence remains visible and never authorizes merge, deployment, or production readiness.",
+      "status": "active",
+      "evidencePaths": [
+        ".github/workflows/ci-history-observation.yml",
+        "ci-history/observe.mjs",
+        "ci-history/observe.test.mjs"
+      ],
+      "requiredSignals": [],
+      "usageAssertions": [
+        {
+          "id": "history-boundary-tests-executed",
+          "path": ".github/workflows/ci-history-observation.yml",
+          "marker": "node --test ci-history/observe.test.mjs"
+        },
+        {
+          "id": "history-observer-executed",
+          "path": ".github/workflows/ci-history-observation.yml",
+          "marker": "node ci-history/observe.mjs"
+        }
+      ]
     }
   ],
   "buildAssist": {

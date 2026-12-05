@@ -5,11 +5,13 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const manifest = JSON.parse(read('.control-room/repository.manifest.json'));
+
 test('Think Tank owns its repository verification identity', () => {
   assert.equal(manifest.projectId, 'think-tank');
   assert.deepEqual(manifest.repository, {provider:'github',identifier:'jussray/THINK-TANK',defaultBranch:'main'});
   assert.equal(manifest.buildAssist.enabled, false);
 });
+
 test('Control Room declarations resolve to real source and job markers', () => {
   const workflow = read('.github/workflows/access-boundary-audit.yml');
   const ids = new Set();
@@ -33,4 +35,25 @@ test('Control Room declarations resolve to real source and job markers', () => {
   assert.match(workflow,/live-configuration-audit:[\s\S]*?needs: source-contract/);
   assert.match(workflow,/run: node scripts\/verify-frontdoor-version\.mjs/);
   assert.doesNotMatch(workflow,/continue-on-error:\s*true/);
+});
+
+test('historical CI observation is registered as non-authorizing Control Room evidence', () => {
+  const capability = manifest.capabilities.find(c=>c.id==='historical-ci-observation');
+  assert.ok(capability, 'historical CI capability must be declared');
+  assert.deepEqual(capability.requiredSignals, []);
+  assert.ok(capability.evidencePaths.includes('.github/workflows/ci-history-observation.yml'));
+  assert.ok(capability.evidencePaths.includes('ci-history/observe.mjs'));
+  assert.ok(capability.evidencePaths.includes('ci-history/observe.test.mjs'));
+
+  const observer = read('ci-history/observe.mjs');
+  assert.match(observer,/authorizesMerge:\s*false/);
+  assert.match(observer,/authorizesDeployment:\s*false/);
+  assert.match(observer,/productionReadinessProven:\s*false/);
+  assert.match(observer,/head_moved/);
+
+  const workflow = read('.github/workflows/ci-history-observation.yml');
+  assert.match(workflow,/permissions:\s*\n\s*contents: read\s*\n\s*actions: read\s*\n\s*pull-requests: read/);
+  assert.match(workflow,/node --test ci-history\/observe\.test\.mjs/);
+  assert.match(workflow,/node ci-history\/observe\.mjs/);
+  assert.doesNotMatch(workflow,/contents: write|pull-requests: write|deployments: write/);
 });
