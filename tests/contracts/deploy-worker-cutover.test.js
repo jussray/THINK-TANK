@@ -46,7 +46,10 @@ test('only an explicit secure front door selection deploys its canonical auth Wo
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../wrangler.frontdoor.jsonc'), 'utf8'));
   assert.equal(config.name, 'think-tank-public-front-door');
   assert.equal(config.main, 'worker/frontdoor.mjs');
-  assert.deepEqual(config.services, [{ binding: 'APP', service: 'think-tank', environment: 'production' }]);
+  assert.deepEqual(config.services, [
+    { binding: 'APP', service: 'think-tank', environment: 'production' },
+    { binding: 'JUSSPAY', service: 'jusspay' }
+  ]);
   assert.equal(config.preview_urls, false);
   assert.equal(config.workers_dev, false);
   assert.equal(config.route, undefined);

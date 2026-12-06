@@ -7,7 +7,22 @@ const SITE = 'https://thinktank.jussco.company';
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const IDEA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+function billing(status='active'){
+  return {fetch:async request=>{
+    assert.equal(request.url,'https://jusspay.jussco.company/entitlements/thinktank');
+    const token=request.headers.get('authorization');
+    const userId=token==='Bearer goodA'?A:token==='Bearer goodB'?B:null;
+    if(!userId)return new Response(null,{status:401});
+    if(status==='unavailable')return new Response(null,{status:503});
+    return Response.json({subject:'https://auth-example.supabase.co/auth/v1#'+(status==='wrong-user'?B:userId),
+      product:status==='wrong-product'?'chief':'thinktank',entitlement:'thinktank.fixture_access',mode:'live',
+      status:status==='inactive'?'inactive':'active',
+      ...(status==='inactive'?{}:{paidThrough:status==='expired'?1:Math.floor(Date.now()/1000)+3600})});
+  }};
+}
 const env = {
+  THINK_TANK_ENTITLEMENT_CODE:'thinktank.fixture_access',
+  JUSSPAY:billing(),
   SUPABASE_URL: 'https://auth-example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_only_sufficient_length',
   PUBLIC_ORIGIN: SITE,
@@ -27,8 +42,8 @@ async function withMock(fn) {
     const access=headers.get('Authorization')?.split(' ')[1];
     const user=access==='goodA'?A:access==='goodB'?B:null;
     calls.push({method:opt.method,path:url.pathname,access});
-    if(url.pathname==='/auth/v1/user') return user?Response.json({id:user,email:'confirmed@example.test',email_confirmed_at:'2026-01-01'}):Response.json({error:'denied'},{status:401});
-    if(url.pathname==='/auth/v1/settings')return Response.json({external:{google:true,apple:false}});
+    if(url.pathname==='/auth/v1/user') return user?Response.json({id:user,email:'confirmed@example.test',email_confirmed_at:'2026-01-01',identities:[{provider:'custom:chatgpt'},{provider:'google'}]}):Response.json({error:'denied'},{status:401});
+    if(url.pathname==='/auth/v1/settings')return Response.json({external:{google:true,apple:false,'custom:chatgpt':true}});
     if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='pkce'){
       const payload=JSON.parse(opt.body);
       if(payload.auth_code !== 'fixture-code' || !/^[A-Za-z0-9_-]{43}$/.test(payload.code_verifier))return Response.json({error:'invalid code'},{status:400});
@@ -216,6 +231,73 @@ test('social providers fail closed and honor upstream provider settings', async(
   const cross=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'google',accountConsent:true},null,{Origin:'https://evil.example'}),active);
   assert.equal(cross.status,403);
 }));
+
+test('ChatGPT sign-in requires explicit provider readiness and consent', async()=>withMock(async()=>{
+  const disabled=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),env);
+  assert.deepEqual(await disabled.json(),{providers:[]});
+  const active={...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'};
+  const available=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),active);
+  assert.deepEqual(await available.json(),{providers:['chatgpt']});
+  const blocked=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:false},null),active);
+  assert.equal(blocked.status,400);
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:true},null),active);
+  assert.equal(started.status,200);
+  const target=new URL((await started.json()).url);
+  assert.equal(target.origin,env.SUPABASE_URL);
+  assert.equal(target.searchParams.get('provider'),'custom:chatgpt');
+  const pending=started.headers.get('set-cookie').split(';')[0];
+  const response=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+  assert.equal(response.headers.get('location'),'/workspace.html');
+  assert.match(response.headers.get('set-cookie'),/__Host-tt_access=goodA/);
+}));
+test('ChatGPT callback rejects an account with no matching provider identity',async()=>withMock(async()=>{
+  const active={...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'};
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:true},null),active);
+  const pending=started.headers.get('set-cookie').split(';')[0];
+  const original=globalThis.fetch;
+  try{
+    for(const identities of [undefined,[],[{provider:'google'}]]){
+      globalThis.fetch=async(raw,options)=>{
+        if(new URL(raw).pathname==='/auth/v1/user')return Response.json({id:A,email:'confirmed@example.test',email_confirmed_at:'2026-01-01',identities});
+        return original(raw,options);
+      };
+      const response=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+      assert.equal(response.headers.get('location'),'/signin.html?social=unavailable');
+      assert.doesNotMatch(response.headers.get('set-cookie'),/__Host-tt_access=/);
+    }
+  }finally{globalThis.fetch=original;}
+}));
+test('ChatGPT callback denies a provider disabled after sign-in begins',async()=>withMock(async({calls})=>{
+  const active={...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'};
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'chatgpt',accountConsent:true},null),active);
+  assert.equal(started.status,200);
+  const pending=started.headers.get('set-cookie').split(';')[0];
+  const original=globalThis.fetch;
+  let exchanges=0;
+  globalThis.fetch=async(raw,options)=>{
+    const url=new URL(raw);
+    if(url.pathname==='/auth/v1/settings')return Response.json({external:{'custom:chatgpt':false}});
+    if(url.pathname==='/auth/v1/token')exchanges++;
+    return original(raw,options);
+  };
+  try {
+    const denied=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+    assert.equal(denied.status,303);
+    assert.equal(denied.headers.get('location'),'/signin.html?social=unavailable');
+    assert.doesNotMatch(denied.headers.get('set-cookie'),/__Host-tt_access/);
+    assert.equal(exchanges,0);
+    assert.equal(calls.filter(c=>c.path==='/auth/v1/token').length,0);
+  } finally {globalThis.fetch=original;}
+}));
+
+test('ChatGPT provider remains hidden without upstream enablement',async()=>{
+  const previous=globalThis.fetch;
+  try {
+    globalThis.fetch=async()=>Response.json({external:{google:true}});
+    const response=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),{...env,THINK_TANK_CHATGPT_AUTH_ENABLED:'true'});
+    assert.deepEqual(await response.json(),{providers:[]});
+  } finally {globalThis.fetch=previous;}
+});
 
 test('social PKCE callback exchanges only browser-bound codes and returns verified HttpOnly session',async()=>withMock(async({calls})=>{
   const active={...env,THINK_TANK_GOOGLE_AUTH_ENABLED:'true'};
@@ -465,3 +547,47 @@ test('transient refresh failure preserves cookies without opening workspace', as
     }
   } finally {globalThis.fetch=previous;}
 });
+
+test('paid product access is separate from identity and checked before workspace or idea storage',async()=>withMock(async({calls,rows})=>{
+  for(const [status,expected] of [['inactive',402],['expired',402],['wrong-user',503],['wrong-product',503],['unavailable',503]]){
+    const e={...env,JUSSPAY:billing(status)};
+    assert.equal((await frontdoor.fetch(req('/api/auth/me'),e)).status,200);
+    assert.equal((await frontdoor.fetch(req('/workspace.html'),e)).status,expected);
+    assert.equal((await frontdoor.fetch(req('/api/ideas','POST',{record:rec()}),e)).status,expected);
+    assert.equal(rows.size,0);
+    assert.ok(!calls.some(x=>x.path.startsWith('/rest/')));
+  }
+  assert.equal((await frontdoor.fetch(req('/workspace.html'),{...env,JUSSPAY:undefined})).status,503);
+  assert.equal((await frontdoor.fetch(req('/workspace.html'),env)).status,200);
+}));
+
+
+test('research status and execution verify paid access before touching a provider or budget', async () => withMock(async ({calls}) => {
+  let touched = 0;
+  const configured = {
+    ...env,
+    TT_FIRECRAWL_ENABLED: 'true',
+    TT_FIRECRAWL_OWNER_IDS: A,
+    FIRECRAWL_API_KEY: 'fixture-only',
+    TT_EXA_ENABLED: 'true',
+    TT_EXA_OWNER_IDS: A,
+    EXA_API_KEY: 'fixture-only',
+    FIRECRAWL_RESEARCH_BUDGET: {
+      idFromName() { touched++; throw Error('denied requests must not touch the budget'); },
+      get() { touched++; throw Error('denied requests must not touch the budget'); },
+    },
+  };
+  for (const [billingState, status] of [['inactive', 402], ['wrong-product', 503], ['unavailable', 503]]) {
+    const settings = { ...configured, JUSSPAY: billing(billingState) };
+    for (const path of ['/api/research/status', '/api/research/exa/status']) {
+      const response = await frontdoor.fetch(req(path), settings);
+      assert.equal(response.status, status, path + ' ' + billingState);
+    }
+    for (const path of ['/api/research/market', '/api/research/exa']) {
+      const response = await frontdoor.fetch(req(path, 'POST', { topic: 'retail', consent: true }), settings);
+      assert.equal(response.status, status, path + ' ' + billingState);
+    }
+  }
+  assert.equal(touched, 0);
+  assert.ok(calls.every(call => call.path === '/auth/v1/user'));
+}));
