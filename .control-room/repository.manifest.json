@@ -82,7 +82,10 @@
       "evidencePaths": [
         ".github/workflows/ci-history-observation.yml",
         "ci-history/observe.mjs",
-        "ci-history/observe.test.mjs"
+        "ci-history/observe.test.mjs",
+        "scripts/run-history-pipeline.sh",
+        "scripts/test-history-pipeline.sh",
+        "scripts/enrich-workflow-history-cli.mjs"
       ],
       "requiredSignals": [],
       "usageAssertions": [
@@ -93,8 +96,13 @@
         },
         {
           "id": "history-observer-executed",
-          "path": ".github/workflows/ci-history-observation.yml",
+          "path": "scripts/run-history-pipeline.sh",
           "marker": "node ci-history/observe.mjs"
+        },
+        {
+          "id": "history-pipeline-invoked",
+          "path": ".github/workflows/ci-history-observation.yml",
+          "marker": "bash scripts/run-history-pipeline.sh"
         }
       ]
     }
