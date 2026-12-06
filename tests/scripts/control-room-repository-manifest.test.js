@@ -54,6 +54,11 @@ test('historical CI observation is registered as non-authorizing Control Room ev
   const workflow = read('.github/workflows/ci-history-observation.yml');
   assert.match(workflow,/permissions:\s*\n\s*contents: read\s*\n\s*actions: read\s*\n\s*pull-requests: read/);
   assert.match(workflow,/node --test ci-history\/observe\.test\.mjs/);
-  assert.match(workflow,/node ci-history\/observe\.mjs/);
+  assert.match(workflow,/^\s+bash scripts\/run-history-pipeline\.sh\s*$/m);
+  assert.match(workflow,/^\s+bash scripts\/test-history-pipeline\.sh\s*$/m);
+  const pipeline = read('scripts/run-history-pipeline.sh');
+  assert.match(pipeline,/^node ci-history\/observe\.mjs \|\| status=\$\?$/m);
+  assert.match(pipeline,/^node scripts\/enrich-workflow-history-cli\.mjs$/m);
+  assert.match(pipeline,/^exit "\$status"$/m);
   assert.doesNotMatch(workflow,/contents: write|pull-requests: write|deployments: write/);
 });
