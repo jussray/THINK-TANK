@@ -1,6 +1,8 @@
 import '../app/contracts/runtime-contracts.js';
 import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
 import { receiptKey } from './ai-receipts.mjs';
+import { runMarketResearchPilot } from '../revival/ai/firecrawl-pilot.mjs';
+import { exaPilotStatus, runExaResearchPilot } from '../revival/ai/exa-pilot.mjs';
 import { paidAccess } from './paid-access.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
@@ -223,6 +225,38 @@ export async function api(request, env, pathname) {
     if (paid === 'unavailable') return result({error:'Subscription verification unavailable',code:'BILLING_UNAVAILABLE'},503,session.set);
     if (paid !== 'active') return result({error:'An active Think Tank subscription is required',code:'SUBSCRIPTION_REQUIRED'},402,session.set);
     if (pathname === '/api/access' && method === 'GET') return result({access:'active'},200,session.set);
+    if (pathname === '/api/research/exa/status' && method === 'GET') {
+      return result(exaPilotStatus(session.user, env), 200, session.set);
+    }
+    if (pathname === '/api/research/exa' && method === 'POST') {
+      try {
+        return result(await runExaResearchPilot(body, session.user, env), 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'EXA_INVALID_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({error:'Research request not completed'},status,session.set);
+      }
+    }
+    if (pathname === '/api/research/status' && method === 'GET') {
+      const owners=String(env.TT_FIRECRAWL_OWNER_IDS||'').split(',').map(id=>id.trim());
+      const enabled=env.TT_FIRECRAWL_ENABLED==='true' && typeof env.FIRECRAWL_API_KEY==='string' &&
+        Boolean(env.FIRECRAWL_API_KEY.trim()) && owners.includes(session.user.id) &&
+        typeof env.FIRECRAWL_RESEARCH_BUDGET?.idFromName==='function' && typeof env.FIRECRAWL_RESEARCH_BUDGET?.get==='function';
+      return result({enabled,topics:enabled?['retail','education','productivity','entertainment','accessibility']:[],requiresExplicitConsent:true},200,session.set);
+    }
+    if (pathname === '/api/research/market' && method === 'POST') {
+      if (env.TT_FIRECRAWL_ENABLED !== 'true') return result({ error: 'Research unavailable' }, 503, session.set);
+      try {
+        const observation = await runMarketResearchPilot(body, session.user, env);
+        return result(observation, 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'INVALID_RESEARCH_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({ error: 'Research request not completed' }, status, session.set);
+      }
+    }
     if (pathname === '/api/ai/status' && method === 'GET') {
       return result({
         enabled: env.THINK_TANK_AI_ENABLED === 'true' &&
