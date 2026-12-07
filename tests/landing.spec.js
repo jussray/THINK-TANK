@@ -131,3 +131,16 @@ test('private mobile onboarding offers authenticated interview and workspace rou
   await page.getByTestId('continue-to-interview').click();
   await expect(page).toHaveURL(/index\.html#start$/);
 });
+
+test('welcome guide portraits have distinct motion and respect reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/landing.html');
+  const guides = page.locator('#perspectives .public-guide img');
+  await expect(guides).toHaveCount(4);
+  expect(await guides.evaluateAll(images => images.map(image => getComputedStyle(image).animationName)))
+    .toEqual(['tt-guide-critic', 'tt-guide-score', 'tt-guide-synth', 'tt-guide-match']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await guides.evaluateAll(images => images.map(image => getComputedStyle(image).animationName)))
+    .toEqual(['none', 'none', 'none', 'none']);
+  await expect(page.getByTestId('idea-input')).toHaveCount(0);
+});

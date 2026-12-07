@@ -690,8 +690,20 @@ body:has(.tt-theme-toggle:checked) .card{background:rgba(250,242,226,.83);}
 .public-guide p{font-size:13px;line-height:1.45;color:var(--ink-dim);margin:0}
 @media(max-width:1000px){.public-guides-in{grid-template-columns:repeat(2,minmax(0,1fr))}.public-guides-intro{grid-column:1/-1}}
 @media(max-width:380px){.public-guides-in{gap:8px;padding:10px}.public-guide{padding:8px}}
-@media(prefers-reduced-motion:no-preference){.public-guide img{animation:tt-public-orb 7s ease-in-out infinite}.public-guide:nth-child(3) img{animation-delay:-1.7s}.public-guide:nth-child(4) img{animation-delay:-3.4s}.public-guide:nth-child(5) img{animation-delay:-5.1s}}
-@keyframes tt-public-orb{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.035);opacity:1}}
+/* Each guide has its own cadence; the cards and their text stay still. */
+.public-guide[data-role="critic"]{--guide-motion:tt-guide-critic;--guide-cycle:6.4s;--guide-delay:-.5s;--guide-glow:#b98cff}
+.public-guide[data-role="score"]{--guide-motion:tt-guide-score;--guide-cycle:5.6s;--guide-delay:-1.7s;--guide-glow:#f1ca80}
+.public-guide[data-role="synth"]{--guide-motion:tt-guide-synth;--guide-cycle:7.4s;--guide-delay:-3s;--guide-glow:#9facff}
+.public-guide[data-role="match"]{--guide-motion:tt-guide-match;--guide-cycle:6.8s;--guide-delay:-4.4s;--guide-glow:#b0d7e3}
+.public-guide img{box-shadow:0 0 22px color-mix(in srgb,var(--guide-glow,#b98cff) 32%,transparent)}
+@media(prefers-reduced-motion:no-preference){
+  .public-guide img{animation:var(--guide-motion) var(--guide-cycle) var(--guide-delay) ease-in-out infinite}
+}
+@keyframes tt-guide-critic{0%,100%{transform:none}50%{transform:translateY(-5px) rotate(-3deg)}}
+@keyframes tt-guide-score{0%,100%{transform:none}45%{transform:scale(1.065)}70%{transform:scale(1.015)}}
+@keyframes tt-guide-synth{0%,100%{transform:none}50%{transform:translateY(-6px) scale(1.035)}}
+@keyframes tt-guide-match{0%,100%{transform:none}33%{transform:translate(-4px,-4px) rotate(2deg)}67%{transform:translate(4px,-5px) rotate(-2deg)}}
+@media(prefers-reduced-motion:reduce){.public-guide img{animation:none;transform:none}}
 @media(prefers-reduced-transparency:reduce){.public-guides-in{backdrop-filter:none;background:var(--panel)}}
 
 </style>

@@ -152,7 +152,7 @@ test('anonymous visitors can open welcome and account pages, but cannot fetch wo
   }
   for(const path of ['/index.html','/index','/app','/workspace','/workspace.html','/onboarding.html','/workspace/','/%77orkspace.html']) {
     const r=await frontdoor.fetch(req(path,'GET',undefined,null),env);
-    assert.equal(r.status,303,path); assert.equal(r.headers.get('location'),'/signin.html');
+    assert.equal(r.status,303,path); assert.equal(r.headers.get('location'),'/');
     assert.match(r.headers.get('cache-control'),/no-store/);
   }
   for(const path of ['/app/index-page.js','/assets/cloud-vault.js','/assets/cinematic-app.css']) {

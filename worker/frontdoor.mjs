@@ -37,7 +37,8 @@ export default {
         if (session.status === 402) return new Response('An active Think Tank subscription is required. Your account remains signed in.', {status: 402, headers});
         if (session.status !== 401) return new Response('Account or subscription verification unavailable', {status: 503, headers});
         if (url.pathname.startsWith('/app/') || url.pathname.startsWith('/assets/')) return new Response('Sign in required', {status: 401, headers});
-        headers.set('Location', '/signin.html');
+        // Anonymous page navigation returns to the welcome screen, not the app.
+        headers.set('Location', '/');
         return new Response(null, {status: 303, headers});
       }
     }
