@@ -20,6 +20,61 @@
   region.append(aiResult);
   region.append(message, tools, list);
   const tell = text => { message.textContent = text; };
+  const pendingProviders=new Set();
+  const researchRegion=document.createElement('section');
+  researchRegion.className='card';
+  researchRegion.hidden=true;
+  region.append(researchRegion);
+  const researchProviders=[
+    {id:'firecrawl',label:'Firecrawl',status:'/api/research/status',run:'/api/research/market',topics:['retail','education','productivity','entertainment','accessibility']},
+    {id:'exa',label:'Exa',status:'/api/research/exa/status',run:'/api/research/exa',topics:['retail','education','productivity','accessibility']},
+  ];
+  async function addResearch() {
+    const generation=sessionGeneration;
+    const statuses=await Promise.all(researchProviders.map(async provider=>({
+      provider,capability:await call(provider.status).catch(()=>null)
+    })));
+    if(generation!==sessionGeneration)return;
+    researchRegion.replaceChildren();
+    for(const {provider,capability} of statuses){
+      if(capability?.enabled!==true||capability.requiresExplicitConsent!==true)continue;
+      const topics=provider.topics.filter(t=>Array.isArray(capability.topics)&&capability.topics.includes(t));
+      if(!topics.length)continue;
+      const panel=document.createElement('section');
+      const heading=document.createElement('h3');
+      heading.textContent=provider.label+' public research';
+      const label=document.createElement('label');
+      label.textContent='Public market research topic ';
+      const select=document.createElement('select');
+      for(const topic of topics){
+        const option=document.createElement('option');option.value=topic;option.textContent=topic;select.append(option);
+      }
+      label.append(select);
+      const output=document.createElement('div');
+      output.setAttribute('aria-live','polite');
+      const run=button('Search '+provider.label+' public sources',async()=>{
+        if(pendingProviders.has(provider.id)||generation!==sessionGeneration)return;
+        const topic=select.value;
+        if(!topics.includes(topic)||!confirm('Search a predefined public topic using '+provider.label+'? No saved idea or account information will be sent to the provider. This consumes the provider’s daily pilot attempt.'))return;
+        pendingProviders.add(provider.id);run.disabled=true;output.textContent='Searching public sources…';
+        try{
+          const data=await call(provider.run,'POST',{topic,consent:true});
+          if(generation!==sessionGeneration)return;
+          if(data?.provider!==provider.id||data.authorizing!==false||data.ideaMutation!==false||!Array.isArray(data.sources)||
+            data.sources.some(source=>source?.provider!==provider.id||source.verificationState!=='UNKNOWN'||source.trust!=='UNTRUSTED'||typeof source.url!=='string'))throw Error('Unexpected research response');
+          output.replaceChildren();
+          const note=document.createElement('p');note.textContent='Unverified candidates · UNKNOWN · no idea changes saved';output.append(note);
+          for(const source of data.sources.slice(0,3)){
+            const item=document.createElement('p');item.textContent=String(source.title||'Public source')+' — '+source.url;output.append(item);
+          }
+          if(!data.sources.length){const empty=document.createElement('p');empty.textContent='No source candidates returned.';output.append(empty);}
+        }catch{if(generation===sessionGeneration)output.textContent='Research not completed. No automatic retry.';}
+        finally{if(generation===sessionGeneration){pendingProviders.delete(provider.id);run.disabled=false;}}
+      });
+      panel.append(heading,label,run,output);researchRegion.append(panel);
+    }
+    researchRegion.hidden=researchRegion.children.length===0;
+  }
   function button(label, onClick) {
     const el = document.createElement('button');
     el.className = 'btn';
@@ -112,7 +167,9 @@
     }
   }
   async function refresh() {
+    const generation = sessionGeneration;
     const { ideas } = await call('/api/ideas');
+    if (generation !== sessionGeneration) return;
     list.replaceChildren();
     if (!Array.isArray(ideas) || !ideas.length) return tell('Private cloud vault is empty. Save an idea explicitly to back it up.');
     tell(ideas.length + ' private cloud idea(s). They are not public or shared.');
@@ -170,6 +227,9 @@
       aiResult.replaceChildren();
       aiResult.hidden = true;
       aiResult.removeAttribute('aria-busy');
+      pendingProviders.clear();
+      researchRegion.hidden = true;
+      researchRegion.replaceChildren();
       tools.replaceChildren();
       list.replaceChildren();
       const link = document.createElement('a');
@@ -180,6 +240,7 @@
     } catch (error) { tell('Sign-out failed: ' + error.message); }
   }
   async function boot() {
+    const generation = sessionGeneration;
     try {
       const { user, service } = await call('/api/auth/me');
       if (service !== 'think-tank-auth-v1' || !user?.userId) throw new Error('Invalid account service');
@@ -189,9 +250,12 @@
       // Only render AI actions when the authenticated backend explicitly
       // reports an enabled, rate-limited provider. No data leaves on page load.
       const capability = await call('/api/ai/status').catch(() => ({ enabled: false }));
+      if (generation !== sessionGeneration) return;
       aiAvailable = capability.enabled === true && capability.requiresExplicitConsent === true;
       await refresh();
+      if (generation === sessionGeneration) await addResearch();
     } catch (error) {
+      if (generation !== sessionGeneration) return;
       if (error.status === 401) {
         const link = document.createElement('a');
         link.href = './signin.html';

@@ -30,6 +30,10 @@
       {
         "name": "AI_RECEIPTS",
         "class_name": "AiReceipts"
+      },
+      {
+        "name": "FIRECRAWL_RESEARCH_BUDGET",
+        "class_name": "FirecrawlResearchBudget"
       }
     ]
   },
@@ -39,6 +43,16 @@
       "new_sqlite_classes": [
         "AiReceipts"
       ]
+    },
+    {
+      "tag": "firecrawl-research-budget-v1",
+      "new_sqlite_classes": [
+        "FirecrawlResearchBudget"
+      ]
     }
-  ]
+  ],
+  "vars": {
+    "TT_FIRECRAWL_ENABLED": "false",
+    "TT_EXA_ENABLED": "false"
+  }
 }
