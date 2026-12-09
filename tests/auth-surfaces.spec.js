@@ -101,6 +101,28 @@ test('mobile account forms stay reachable at 320px without enabling unavailable 
 });
 
 
+test('ChatGPT entry is offered only when reported and requests the consented provider', async ({ page }) => {
+  await page.route('**/api/auth/me', route => route.fulfill({status:401,contentType:'application/json',body:'{"service":"think-tank-auth-v1"}'}));
+  await page.route('**/api/auth/providers', route => route.fulfill({status:200,contentType:'application/json',body:'{"providers":["chatgpt"]}'}));
+  let payload;
+  await page.route('**/api/auth/oauth/start', route => {
+    payload=route.request().postDataJSON();
+    return route.fulfill({status:400,contentType:'application/json',body:'{"error":"Unavailable"}'});
+  });
+  await page.goto('/create-account.html');
+  const button=page.getByRole('button',{name:'Continue with ChatGPT'});
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute('data-oai-siwc-button','');
+  await expect(page.getByRole('button',{name:'Continue with Google'})).toHaveCount(0);
+  await button.click();
+  await expect(page.locator('#accountStatus')).toContainText('Please confirm');
+  expect(payload).toBeUndefined();
+  await page.locator('input[name="accountConsent"]').check();
+  await button.click();
+  await expect(page.locator('#accountStatus')).toContainText('Social sign-in could not start');
+  expect(payload).toEqual({provider:'chatgpt',accountConsent:true});
+});
+
 test('social buttons appear only for configured providers and signup requires consent', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({status:401,contentType:'application/json',body:'{"service":"think-tank-auth-v1"}'}));
   await page.route('**/api/auth/providers', route => route.fulfill({status:200,contentType:'application/json',body:'{"providers":["google"]}'}));

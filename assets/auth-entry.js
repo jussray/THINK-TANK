@@ -42,7 +42,7 @@
       if (!response.ok) return;
       const data = await response.json();
       if (!Array.isArray(data.providers)) return;
-      const providers = ['google', 'apple'].filter(p => data.providers.includes(p));
+      const providers = ['chatgpt', 'google', 'apple'].filter(p => data.providers.includes(p));
       if (!providers.length) return;
       const section = document.createElement('section');
       section.setAttribute('aria-label', 'Social sign-in');
@@ -59,7 +59,8 @@
         button.type = 'button';
         button.className = 'btn-social';
         button.style.marginTop = '12px';
-        button.textContent = 'Continue with ' + (provider === 'google' ? 'Google' : 'Apple');
+        button.textContent = 'Continue with ' + ({chatgpt: 'ChatGPT', google: 'Google', apple: 'Apple'}[provider]);
+        if (provider === 'chatgpt') button.setAttribute('data-oai-siwc-button', '');
         button.addEventListener('click', async () => {
           if (signup && !form.querySelector('input[name="accountConsent"]')?.checked) {
             return say('Please confirm you understand private account data storage.');

@@ -1,12 +1,15 @@
 import '../app/contracts/runtime-contracts.js';
 import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
 import { receiptKey } from './ai-receipts.mjs';
+import { runMarketResearchPilot } from '../revival/ai/firecrawl-pilot.mjs';
+import { exaPilotStatus, runExaResearchPilot } from '../revival/ai/exa-pilot.mjs';
+import { paidAccess } from './paid-access.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
 const COOKIE_REFRESH = '__Host-tt_refresh';
 const COOKIE_OAUTH = '__Host-tt_oauth';
-const OAUTH_PROVIDERS = Object.freeze({ google: 'THINK_TANK_GOOGLE_AUTH_ENABLED', apple: 'THINK_TANK_APPLE_AUTH_ENABLED' });
+const OAUTH_PROVIDERS = Object.freeze({ google: 'THINK_TANK_GOOGLE_AUTH_ENABLED', apple: 'THINK_TANK_APPLE_AUTH_ENABLED', chatgpt: 'THINK_TANK_CHATGPT_AUTH_ENABLED' });
 function providerEnabled(env, provider) {
   return Object.hasOwn(OAUTH_PROVIDERS, provider) && env[OAUTH_PROVIDERS[provider]] === 'true';
 }
@@ -22,7 +25,7 @@ async function availableProviders(env) {
   const enabled = Object.keys(OAUTH_PROVIDERS).filter(p => providerEnabled(env, p));
   if (!enabled.length) return [];
   const settings = await upstream(env, '/auth/v1/settings', 'GET');
-  return settings.ok ? enabled.filter(p => settings.body?.external?.[p] === true) : [];
+  return settings.ok ? enabled.filter(p => settings.body?.external?.[p === 'chatgpt' ? 'custom:chatgpt' : p] === true) : [];
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEFAULT_ORIGIN = 'https://thinktank.jussco.company';
@@ -104,6 +107,7 @@ async function upstream(env, path, method, data, bearer) {
 async function verifiedUser(env, token) {
   if (!token) return null;
   const response = await upstream(env, '/auth/v1/user', 'GET', undefined, token);
+  if (response.status === 429 || response.status >= 500) throw new Error('Account provider temporarily unavailable');
   const user = response.body;
   return response.ok && typeof user?.id === 'string' && UUID.test(user.id) && user.email_confirmed_at ? user : null;
 }
@@ -114,6 +118,7 @@ async function authenticate(request, env) {
   if (current) return { user: current, token: access, set: [] };
   if (!stored[COOKIE_REFRESH]) return null;
   const refreshed = await upstream(env, '/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: stored[COOKIE_REFRESH] });
+  if (refreshed.status === 429 || refreshed.status >= 500) throw new Error('Account provider temporarily unavailable');
   if (!refreshed.ok || !refreshed.body?.access_token || !refreshed.body?.refresh_token) return null;
   const user = await verifiedUser(env, refreshed.body.access_token);
   return user ? { user, token: refreshed.body.access_token, set: sessionCookies(refreshed.body) } : null;
@@ -156,7 +161,7 @@ export async function api(request, env, pathname) {
       const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       const authorize = new URL(env.SUPABASE_URL + '/auth/v1/authorize');
-      authorize.searchParams.set('provider', provider);
+      authorize.searchParams.set('provider', provider === 'chatgpt' ? 'custom:chatgpt' : provider);
       authorize.searchParams.set('redirect_to', origin + '/api/auth/oauth/callback');
       authorize.searchParams.set('code_challenge', challenge);
       authorize.searchParams.set('code_challenge_method', 's256');
@@ -173,9 +178,20 @@ export async function api(request, env, pathname) {
           !providerEnabled(env, provider) || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '') ||
           !code || code.length > 1024 || url.searchParams.has('error')) return fail();
       try {
+        // Recheck ChatGPT readiness before exchanging a pending code: provider approval may have changed since start.
+        if (provider === 'chatgpt' && !(await availableProviders(env)).includes(provider)) return fail();
         const exchanged = await upstream(env, '/auth/v1/token?grant_type=pkce', 'POST', { auth_code: code, code_verifier: verifier });
-        if (!exchanged.ok || !exchanged.body?.access_token || !exchanged.body?.refresh_token ||
-            !(await verifiedUser(env, exchanged.body.access_token))) return fail();
+        const access = exchanged.body?.access_token, refresh = exchanged.body?.refresh_token;
+        if (!exchanged.ok || typeof access !== 'string' || !access || access.length > 16384 ||
+            typeof refresh !== 'string' || !refresh || refresh.length > 16384) return fail();
+        const user = await verifiedUser(env, access);
+        if (!user) return fail();
+        // Defense in depth: PKCE binds the transaction; the returned verified
+        // account must also list the expected provider before session issuance.
+        // This is not proof of privileged founder identity or a paid entitlement.
+        if (provider === 'chatgpt' && (!Array.isArray(user.identities) ||
+            !user.identities.some(identity => identity && typeof identity === 'object' &&
+              identity.provider === 'custom:chatgpt'))) return fail();
         return oauthRedirect('/workspace.html', [clear, ...sessionCookies(exchanged.body)]);
       } catch { return fail(); }
     }
@@ -205,6 +221,42 @@ export async function api(request, env, pathname) {
     const session = await authenticate(request, env);
     if (!session) return result({ error: 'Sign in required', ...(pathname === '/api/auth/me' ? {service: 'think-tank-auth-v1'} : {}) }, 401, clearCookies());
     if (pathname === '/api/auth/me' && method === 'GET') return result({ service: 'think-tank-auth-v1', user: safeMember(session.user) }, 200, session.set);
+    const paid = await paidAccess(env, session);
+    if (paid === 'unavailable') return result({error:'Subscription verification unavailable',code:'BILLING_UNAVAILABLE'},503,session.set);
+    if (paid !== 'active') return result({error:'An active Think Tank subscription is required',code:'SUBSCRIPTION_REQUIRED'},402,session.set);
+    if (pathname === '/api/access' && method === 'GET') return result({access:'active'},200,session.set);
+    if (pathname === '/api/research/exa/status' && method === 'GET') {
+      return result(exaPilotStatus(session.user, env), 200, session.set);
+    }
+    if (pathname === '/api/research/exa' && method === 'POST') {
+      try {
+        return result(await runExaResearchPilot(body, session.user, env), 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'EXA_INVALID_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({error:'Research request not completed'},status,session.set);
+      }
+    }
+    if (pathname === '/api/research/status' && method === 'GET') {
+      const owners=String(env.TT_FIRECRAWL_OWNER_IDS||'').split(',').map(id=>id.trim());
+      const enabled=env.TT_FIRECRAWL_ENABLED==='true' && typeof env.FIRECRAWL_API_KEY==='string' &&
+        Boolean(env.FIRECRAWL_API_KEY.trim()) && owners.includes(session.user.id) &&
+        typeof env.FIRECRAWL_RESEARCH_BUDGET?.idFromName==='function' && typeof env.FIRECRAWL_RESEARCH_BUDGET?.get==='function';
+      return result({enabled,topics:enabled?['retail','education','productivity','entertainment','accessibility']:[],requiresExplicitConsent:true},200,session.set);
+    }
+    if (pathname === '/api/research/market' && method === 'POST') {
+      if (env.TT_FIRECRAWL_ENABLED !== 'true') return result({ error: 'Research unavailable' }, 503, session.set);
+      try {
+        const observation = await runMarketResearchPilot(body, session.user, env);
+        return result(observation, 200, session.set);
+      } catch (error) {
+        const status = error.message === 'NOT_AUTHORIZED' ? 403
+          : error.message === 'INVALID_RESEARCH_REQUEST' ? 400
+          : error.message === 'BUDGET_BLOCKED' ? 429 : 503;
+        return result({ error: 'Research request not completed' }, status, session.set);
+      }
+    }
     if (pathname === '/api/ai/status' && method === 'GET') {
       return result({
         enabled: env.THINK_TANK_AI_ENABLED === 'true' &&
