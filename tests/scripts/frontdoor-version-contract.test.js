@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const fixture = ()=>{const b=[{name:"APP",type:"service",service:"think-tank",environment:"production"},{name:"PUBLIC_ORIGIN",type:"plain_text",text:"https://thinktank.jussco.company"},{name:"SUPABASE_URL",type:"plain_text",text:"https://example.supabase.co"},{name:"SUPABASE_PUBLISHABLE_KEY",type:"plain_text",text:"publishable-fixture-not-a-real-key"}];return {deployments:[{versions:[{version_id:"fixture-version",percentage:100}]}],settings:{bindings:b},version:{id:"fixture-version",resources:{bindings:b.map(x=>({...x})),script_runtime:{compatibility_date:"2026-10-16"}}}}};
+async function inspect(value) {
+  const { inspectFrontdoorVersion } = await import('../../scripts/frontdoor-version-contract.mjs');
+  return inspectFrontdoorVersion(value);
+}
+test('matching active account configuration returns no binding values', async () => {
+  const receipt = await inspect(fixture());
+  assert.deepEqual(receipt, {status:'configuration-consistent',activeVersion:'fixture-version',bindingCount:4});
+});
+test('settings present but active version missing account bindings fails closed', async () => {
+  const x = fixture(); x.version.resources.bindings = x.version.resources.bindings.slice(0,1);
+  await assert.rejects(() => inspect(x), /different binding sets/);
+});
+test('split deployments, incorrect APP, duplicate or changed bindings cannot certify', async () => {
+  for (const mutate of [
+    x=>x.deployments[0].versions[0].percentage=50,
+    x=>x.settings.bindings[0].service='other-worker',
+    x=>x.settings.bindings.push({...x.settings.bindings[0]}),
+    x=>x.version.resources.bindings[2].text='https://other.supabase.co'
+  ]) {
+    const x=fixture(); mutate(x); await assert.rejects(() => inspect(x));
+  }
+});
+test('syntax check runs on all PRs and front-door bundling cannot publish', () => {
+  const syntax=fs.readFileSync('.github/workflows/workflow-syntax.yml','utf8');
+  assert.match(syntax,/^  pull_request:\n  workflow_dispatch:/m);
+  const browser=fs.readFileSync('.github/workflows/playwright.yml','utf8');
+  assert.match(browser,/wrangler deploy --dry-run --config wrangler\.frontdoor\.jsonc/);
+  const access=fs.readFileSync('.github/workflows/access-boundary-audit.yml','utf8');
+  assert.match(access,/node scripts\/verify-frontdoor-version\.mjs/);
+});

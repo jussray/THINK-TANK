@@ -7,10 +7,8 @@ on:
     paths:
       - '.github/workflows/**'
       - 'tests/scripts/verify-live-workflow.test.js'
+  # A required check must run on every PR, including code-only changes.
   pull_request:
-    paths:
-      - '.github/workflows/**'
-      - 'tests/scripts/verify-live-workflow.test.js'
   workflow_dispatch:
 
 permissions:

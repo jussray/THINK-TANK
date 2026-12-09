@@ -8,6 +8,9 @@
   const password = form.querySelector('#password');
   const confirmPassword = form.querySelector('#confirm');
   const submit = form.querySelector('button[type="submit"]');
+  const toggles = [...form.querySelectorAll('[data-password-toggle]')];
+  function hidePasswords(){for(const toggle of toggles){const input=document.getElementById(toggle.dataset.passwordToggle);input.type='password';toggle.setAttribute('aria-pressed','false');toggle.setAttribute('aria-label',input.id==='confirm'?'Show confirmation password':'Show password');}}
+  for(const toggle of toggles)toggle.addEventListener('click',()=>{const input=document.getElementById(toggle.dataset.passwordToggle);if(input.disabled)return;const show=input.type==='password';input.type=show?'text':'password';toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',(show?'Hide ':'Show ')+(input.id==='confirm'?'confirmation password':'password'));});
   const message = document.createElement('p');
   message.id = 'accountStatus';
   message.setAttribute('role', 'status');
@@ -16,16 +19,11 @@
   message.textContent = 'Checking secure accounts…';
   form.before(message);
   submit.disabled = true;
-  const explore = document.createElement('a');
-  explore.href = './index.html';
-  explore.className = 'btn-primary btn-motion';
-  explore.textContent = 'Explore locally without an account';
-  explore.style.display = 'inline-block';
-  explore.style.marginTop = '10px';
-  form.after(explore);
   function enable(ready) {
     for (const input of [email, password, confirmPassword]) if (input) input.disabled = !ready;
     submit.disabled = !ready;
+    for(const toggle of toggles)toggle.disabled=!ready;
+    if(!ready)hidePasswords();
   }
   function say(text) { message.textContent = text; }
   async function api(path, body) {
@@ -38,22 +36,67 @@
     if (!response.ok) throw new Error(data.error || 'Account operation was not accepted');
     return data;
   }
+  async function setupSocial() {
+    try {
+      const response = await fetch('/api/auth/providers', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!Array.isArray(data.providers)) return;
+      const providers = ['google', 'apple'].filter(p => data.providers.includes(p));
+      if (!providers.length) return;
+      const section = document.createElement('section');
+      section.setAttribute('aria-label', 'Social sign-in');
+      const divider = document.createElement('div');
+      divider.className = 'or';
+      divider.textContent = 'or continue with';
+      section.append(divider);
+      const note = document.createElement('p');
+      note.className = 'sub';
+      note.textContent = 'Continuing may create a private account. Your account email is stored; ideas stay local until you choose to save them.';
+      section.append(note);
+      for (const provider of providers) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn-social';
+        button.style.marginTop = '12px';
+        button.textContent = 'Continue with ' + (provider === 'google' ? 'Google' : 'Apple');
+        button.addEventListener('click', async () => {
+          if (signup && !form.querySelector('input[name="accountConsent"]')?.checked) {
+            return say('Please confirm you understand private account data storage.');
+          }
+          for (const item of section.querySelectorAll('button')) item.disabled = true;
+          try {
+            const started = await api('/api/auth/oauth/start', { provider, accountConsent: true });
+            const target = new URL(started.url);
+            if (target.protocol !== 'https:' || !/^[a-z0-9-]+\.supabase\.co$/.test(target.hostname) ||
+                target.pathname !== '/auth/v1/authorize') throw Error('Unexpected sign-in destination');
+            window.location.assign(target.href);
+          } catch { say('Social sign-in could not start. Try email sign-in instead.'); }
+          finally { for (const item of section.querySelectorAll('button')) item.disabled = false; }
+        });
+        section.append(button);
+      }
+      form.after(section);
+    } catch { /* Email account entry remains available. */ }
+  }
   async function initialize() {
     try {
       const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
       const state = await response.json().catch(() => null);
       if (!state || state.service !== 'think-tank-auth-v1' || (response.status !== 200 && response.status !== 401)) throw Error('Unavailable');
       if (response.status === 200) {
-        say('You are already signed in. Open your workspace to save ideas to your private vault.');
+        window.location.assign('./workspace.html');
         submit.disabled = true;
         return;
       }
       enable(true);
       say(signup ? 'Create your private account. You will need to verify your email before signing in.' :
         'Use your verified account to access your private cloud vault.');
+      if (new URLSearchParams(window.location.search).get('social') === 'unavailable') say('Social sign-in was not completed. Try again or use email.');
+      void setupSocial();
     } catch {
       enable(false);
-      say('Secure account service is not available. You may still explore locally; do not enter a password.');
+      say('Secure account service is not available. Workspace access is paused until it returns; do not enter a password.');
     }
   }
   form.setAttribute('method', 'post');
@@ -69,6 +112,7 @@
       return say('Please confirm you understand private account data storage.');
     }
     submit.disabled = true;
+    hidePasswords();
     say('Checking your request…');
     try {
       const data = await api(signup ? '/api/auth/signup' : '/api/auth/login', { email: value, password: secret });

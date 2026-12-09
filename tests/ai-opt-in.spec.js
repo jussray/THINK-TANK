@@ -24,8 +24,8 @@ test('consent prompt blocks AI requests until accepted, and responses do not ove
   await page.route('**/api/ai/interview',async route=>{
     calls++;
     const request=route.request().postDataJSON();
-    expect(request).toEqual({ideaId:IDEA,externalAIConsent:true});
-    await route.fulfill({json:{ideaId:IDEA,question:'Who would pay for this first?',source:'provider-generated-unverified'}});
+    expect(request).toEqual({ideaId:IDEA,expectedRevision:2,externalAIConsent:true});
+    await route.fulfill({json:{ideaId:IDEA,question:'Who would pay for this first?',source:'provider-generated-unverified',sourceVaultRevision:2}});
   });
   await page.goto('/workspace.html');
   const ask=page.getByRole('button',{name:'Ask AI a question'});
@@ -40,4 +40,32 @@ test('consent prompt blocks AI requests until accepted, and responses do not ove
   expect(calls).toBe(1);
   const localWrites=await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('think-tank.idea-')));
   expect(localWrites).toEqual([]);
+});
+
+test('sign out removes private AI drafts and ignores late responses',async({page})=>{
+  await page.route('**/api/auth/me',route=>route.fulfill({json:{service:'think-tank-auth-v1',user:{userId:'test-user',email:'test@example.test'}}}));
+  await page.route('**/api/ai/status',route=>route.fulfill({json:{enabled:true,requiresExplicitConsent:true}}));
+  await page.route('**/api/ideas',route=>route.fulfill({json:{ideas:[{id:IDEA,title:'Private idea',revision:2}]}}));
+  await page.route('**/api/auth/logout',route=>route.fulfill({json:{signedOut:true}}));
+  let release, started;
+  const pending=new Promise(resolve=>{started=resolve});
+  const hold=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/ai/interview',async route=>{
+    started(); await hold;
+    await route.fulfill({json:{ideaId:IDEA,question:'Private late response',sourceVaultRevision:2}});
+  });
+  await page.goto('/workspace.html');
+  const ask=page.getByRole('button',{name:'Ask AI a question'});
+  await expect(ask).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await ask.click();
+  await pending;
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/ai/interview'));
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'Sign out of cloud'}).click();
+  await expect(page.getByText('Signed out of the cloud vault.',{exact:false})).toBeVisible();
+  release();
+  await response;
+  await expect(page.locator('#cloudVault section')).toBeHidden();
+  await expect(page.getByText('Private late response')).toHaveCount(0);
 });

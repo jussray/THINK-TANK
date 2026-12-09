@@ -20,6 +20,14 @@ The deterministic role logic is intentionally **not** presented as production AI
 
 Provider-backed agents, server-side persistence, authentication, billing, Team, and API access remain outside the verified V0 slice until separately implemented and proved.
 
+## Interview recovery and staged account/AI implementation
+
+The local interview records answers before computing the final assessment. If an interruption leaves all four answers saved but no completed assessment, reopening the record offers **Finish assessment**. This action reuses the recorded answers and Idea Record identity instead of starting a new idea or adding a fifth answer. Concurrent submissions are guarded in the page controller. Regression coverage is in `tests/interview.spec.js`; exact-head browser execution is required before claiming the recovery path is verified.
+
+The account API and private idea-vault code are present in `worker/secure-api.mjs`. The staged founder-only AI interview and synthesis gateway requires an authenticated owner, explicit consent, server-side model credentials, and the AI rate-limit binding. These are source implementations, not evidence of live account sessions, cross-device recovery, provider execution, or a production cost ceiling. Keep external AI disabled until the authorization and spend gates are satisfied. The local heuristic remains available without an external provider.
+
+The supplied December 1 design export is a design reference, not an executable production baseline. The functional prototype adds a version-bound validation checklist and founder-reported evidence notes to the existing Idea Record. Evidence coverage counts distinct categories, never modifies the heuristic score, and never claims independent verification. Prior assessment plans remain portable when pivoting. These source changes require exact-head tests and visual review. Keep the existing approved cinematic design contract and actual Idea Record workflow; do not substitute mock scores, sample companies, decorative controls, or the exported design runtime for working application behavior.
+
 ## Capability truth
 
 The interview page (`index.html`) checks its browser actions against one project-owned capability policy. The other pages (`workspace.html`, `landing.html`) do not load that policy, so it is not a platform-wide gate.
@@ -125,7 +133,7 @@ The proof chain covers:
 
 **Canonical public entrance:** https://thinktank.jussco.company/ is served by the dedicated `think-tank-public-front-door` Cloudflare Worker. https://www.thinktank.jussco.company/ redirects permanently to the canonical hostname, preserving paths and queries.
 
-The entire built `_site` artifact is intentional public product surface: `landing.html`, `index.html`, `signin.html`, `create-account.html`, `workspace.html`, `/assets/*`, `/app/*`, and `/version.json`. In particular, `workspace.html` is public and stores its local-first Idea Record in the browser. The sign-in and create-account pages are previews, **not** working server authentication. The public front-door Worker forwards to the `think-tank` Worker via an internal Cloudflare service binding, without redirecting visitors off the public hostname.
+The public product surface is limited to the welcome page, account entry, required presentation assets and release metadata. `workspace.html` is private and requires a verified account session, as do the interview, onboarding and app code. The public front-door Worker verifies sessions before forwarding protected assets to the `think-tank` Worker through an internal Cloudflare service binding. Private responses are not cached or indexed. This is the intended source contract, not a live-deployment claim.
 
 **Protected origin:** https://thinktank-app.jussco.company/ reaches the separate `think-tank` Worker. A read-only audit on 2026-11-24 first observed a shared `Login` policy with `non_identity` → `linked_app_token` (issued for `sekret-backend`), not the One-time PIN rule seen on 2026-11-13. That shared policy is referenced by six Workers, so it must not be edited globally.
 
@@ -152,7 +160,7 @@ The branch's `scripts/edge-asset-attestation.mjs` makes the live Node verifier a
 
 `scripts/access-boundary-contract.mjs` defines the observed public-front-door, private-origin, owner-selector, and service-binding configuration requirements. `npm run test:unit` runs its local regression tests. The separate `scripts/verify-access-boundary.mjs` reads Cloudflare's API and refuses to certify an unexpected policy; it **never writes** to Cloudflare, prints no owner email addresses, and cannot demonstrate successful user login.
 
-`.github/workflows/access-boundary-audit.yml` runs the source contract, full unit suite, runtime artifact checks, and storage/domain constraints automatically on pushes and PRs. Its independent production-account API inspection runs **only** on `workflow_dispatch` and requires the GitHub Secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ACCESS_READ_TOKEN`. Grant that token Access Applications & Policies **read**, plus Workers Scripts **read**, not edit or deploy. Missing secrets must fail the manual audit, not silently pass.
+`.github/workflows/access-boundary-audit.yml` runs the source contract, full unit suite, runtime artifact checks, and storage/domain constraints automatically on pushes and PRs. Its independent production-account API inspection runs on trusted `main` pushes and on `workflow_dispatch` and requires the GitHub Secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ACCESS_READ_TOKEN`. Grant that token Access Applications & Policies **read**, plus Workers Scripts **read**, not edit or deploy. Missing secrets must fail the manual audit, not silently pass.
 
 Read-only local invocation (after providing secrets via an approved secure environment, never a committed file):
 
@@ -166,7 +174,7 @@ The configuration audit is not a replacement for signed-out public-browser, auth
 
 `scripts/verify-owner-login-witness.mjs` is a **read-only** follow-up for the outstanding real-owner authentication gate. It checks Cloudflare Access authentication events from the previous 24 hours for the **private Think Tank origin application only**, compares successful Access login identities against the application's current three-email Allow policy, rejects an approved non-owner, fails closed on absent or incomplete evidence, and prints counts only. It never requests a founder password, reads browser cookies, sends emails, or writes Cloudflare policies.
 
-After this branch becomes available in the default-branch GitHub workflow, the founder can sign in independently through `https://thinktank-app.jussco.company/` using an already-authorized Cloudflare identity and then manually dispatch `.github/workflows/access-boundary-audit.yml` with `verify_owner_login=true`. The manual workflow requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ACCESS_READ_TOKEN` GitHub secrets; the API token also needs **Access: Audit Logs Read**. Missing credentials, missing owner login evidence, or an unexpected allowed user must fail, not silently pass. The normal push/PR source contract never reads account data.
+After this branch becomes available in the default-branch GitHub workflow, the founder can sign in independently through `https://thinktank-app.jussco.company/` using an already-authorized Cloudflare identity and then manually dispatch `.github/workflows/access-boundary-audit.yml` with `verify_owner_login=true`. The manual workflow requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ACCESS_READ_TOKEN` GitHub secrets; the API token also needs **Access: Audit Logs Read**. Missing credentials, missing owner login evidence, or an unexpected allowed user must fail, not silently pass. The PR source contract never reads account data; trusted main pushes may run the read-only configuration audit.
 
 **Evidence distinction:** A successful owner login event establishes that Cloudflare Access accepted an owner identity. It does **not** establish that the protected Think Tank application completed an authenticated browser journey. That further real-browser check still needs an interactive owner session. A completed three-user Access policy simulation (one allowed, two blocked) is separate and does not substitute for this witness.
 
@@ -181,3 +189,43 @@ See [`docs/BUYER_TRANSFER.md`](docs/BUYER_TRANSFER.md) for the transfer boundary
 ## Project sovereignty
 
 Read [`docs/PROJECT_SOVEREIGNTY.md`](docs/PROJECT_SOVEREIGNTY.md). External providers are adapters, not product identity. Critical state must keep a project-owned recovery/export path.
+
+
+## Protected edge candidate adoption gate
+
+The separate December 1 edge candidate proposes ecosystem adapters, a disclosure filter, Access JWT verification, D1 durable jobs and signed receipts. Its reported 20 tests use synthetic providers and SQLite test doubles, not live service contracts or Cloudflare runtime proof. Keep the authenticated customer workspace and owner-only protected origin distinct. The candidate source must be inspected before adoption; do not substitute proposed endpoints for actual provider contracts or replace the current public front door. Review the canonical Sauce Guard and actual provider contracts, then stage the candidate in a separately approved Worker with isolated storage. Keep provider credentials server-side and integration disabled until reviewed contracts, consent, idempotency and runtime checks are confirmed.
+
+Existing external AI requests now require explicit consent bound to the exact saved vault revision. Stale or absent revision consent fails closed before a provider call; the UI refuses an AI response whose idea ID or source revision does not match the request. This is a bounded disclosure safeguard, not the full canonical Sauce Guard or durable ecosystem orchestration. Retention, cancellation, receipts, key rotation, monitoring and live readback remain adoption gates.
+
+
+## Durable AI execution receipts — candidate, not production proof
+
+The founder-only AI gateway now requires the internal `AI_RECEIPTS` Durable Object namespace and an explicitly configured `THINK_TANK_AI_DAILY_MAX` integer string (1–100). Without both, the capability remains unavailable. A transaction reserves one exact idea/revision/action/answer fingerprint and consumes one UTC-day request allowance before any external call. Duplicate requests, including uncertain outcomes, are refused. There are no automatic provider retries; a stuck or uncertain reservation requires explicit operational review. This deliberately favors avoiding duplicate charges over automatic recovery. A request-count ceiling is not a dollar budget.
+
+The receipt stores an opaque receipt ID, action, revision, timestamps and lifecycle status, not raw idea content, model output or credentials. Successful responses include a non-authorizing execution receipt. These receipts are local execution records, not cryptographic signatures, provider-native readback, FCR ingestion, market validation or deployment proof. The existing Supabase vault, identity checks, revision consent and owner-only AI enablement remain intact. The new Durable Object migration and runtime binding must be verified before activation. Never enable paid provider calls without separately approved spending authority. No live provider call or migration was performed for this change.
+
+Tests: `node --test revival/ai/ai-receipts.test.mjs` uses an in-memory transaction fixture; the existing unit suite includes gateway integration fixtures. Exact-head CI and real Cloudflare storage behavior are independent release gates.
+
+
+The AI gateway rejects credential-shaped text and oversized or malformed interview fields before reserving durable budget or making an external provider call. It inspects the idea and interview text eligible for model transmission, rejects rather than silently edits it, and does not echo rejected text. This is a conservative heuristic, not comprehensive secret detection or adoption of canonical Sauce Guard.
+
+The same-origin, authenticated founder-only `POST /api/ai/receipt` recovers the exact request's reserved, completed, or uncertain ledger state using its idea ID, revision, action and optional interview answer. It remains available when provider execution is disabled, never calls a model or reserves budget, and returns only non-authorizing receipt metadata. The vault offers a lookup after a failed or lost response. A missing receipt is not proof that a provider was never contacted; a completed receipt does not recover the draft or prove provider billing. No automatic retry is introduced. Focused ledger tests use in-memory storage; production Durable Object and authenticated browser proof remain separate gates.
+
+Supabase authentication and vault requests reject upstream redirects. The front-door regression fixture covers failure without forwarding an authenticated request to a different destination. This is source-level protection; no real credential or upstream redirect was used for the test fixture.
+
+
+### Think Tank social account entry
+
+Social sign-in is disabled by default. The public front-door Worker checks both an explicit `THINK_TANK_GOOGLE_AUTH_ENABLED=true` or `THINK_TANK_APPLE_AUTH_ENABLED=true` binding and the corresponding enabled provider in Supabase Auth settings. Configure the providers in the authorized Supabase project first; register its provider callback URL with Google/Apple and allow the exact application callback `https://thinktank.jussco.company/api/auth/oauth/callback` in Supabase URL configuration. Keep provider credentials in the provider/Supabase configuration, never in browser code. Review provider-specific requirements before activation.
+
+The Worker initiates PKCE via same-origin POST, stores the verifier in a ten-minute Secure HttpOnly cookie, exchanges the code server-side, and only creates existing session cookies after verified-user lookup. No tokens are returned to client JavaScript. Failed or unconfigured social entry leaves email account entry available; it never opens an anonymous workspace. Provider settings, a real controlled test account, and exact live deployment verification remain required before claiming social login works in production.
+
+
+### Public front-door release preflight
+
+The existing Workers Builds integration deploys the static origin from main, not the secure public front door. CI bundles the latter with Wrangler dry-run and never promotes it. The manual Access Boundary workflow also runs `scripts/verify-frontdoor-version.mjs` using the read-only Cloudflare token. It compares the 100% active version's reported bindings with current script settings and fails closed on missing, changed, split or unsupported configuration. This checks provider metadata, not actual authentication behavior. If the provider exposes inconsistent version metadata, resolve that discrepancy and verify the public API independently before promoting any front-door version. Never deploy the legacy redirect configuration or overwrite live bindings to silence the guard. Social providers remain disabled until their shared Supabase configuration and real controlled login are verified. The source and production deployment approvals are separate.
+
+
+### Code scanning release gate
+
+The CodeQL workflow scans JavaScript and TypeScript on pull requests targeting main and pushes to main, using pinned actions and scoped security-event upload permission. A successful scan and uploaded analysis are required evidence, not a substitute for reviewing reported alerts. GitHub's Governance ruleset remains unchanged. If repository default setup is already enabled, reconcile the scanning configuration through an authorized administrator before activating advanced setup; do not disable protection to merge.

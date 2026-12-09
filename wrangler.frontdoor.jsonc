@@ -20,5 +20,21 @@
         "period": 60
       }
     }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AI_RECEIPTS",
+        "class_name": "AiReceipts"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "tt-ai-receipts-v1",
+      "new_sqlite_classes": [
+        "AiReceipts"
+      ]
+    }
   ]
 }

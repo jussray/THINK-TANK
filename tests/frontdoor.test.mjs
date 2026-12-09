@@ -18,7 +18,7 @@ function req(path, method='GET', body, token='goodA', extra={}) {
       ...(token?{Cookie:'__Host-tt_access='+token}:{}), ...extra},
     body:body===undefined?undefined:JSON.stringify(body) });
 }
-const rec = (changes={}) => ({schemaVersion:'IdeaRecordV1',id:IDEA,idea:'Private idea',...changes});
+const rec = (changes={}) => ({schemaVersion:'IdeaRecordV1',id:IDEA,idea:'Private idea',status:'interviewing',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',answers:[],modules:{},scorecard:null,critique:'',pattern:'',versions:[],...changes});
 async function withMock(fn) {
   const prev=globalThis.fetch; const rows=new Map();const calls=[];
   globalThis.fetch=async (raw,opt={})=>{
@@ -27,6 +27,12 @@ async function withMock(fn) {
     const user=access==='goodA'?A:access==='goodB'?B:null;
     calls.push({method:opt.method,path:url.pathname,access});
     if(url.pathname==='/auth/v1/user') return user?Response.json({id:user,email:'confirmed@example.test',email_confirmed_at:'2026-01-01'}):Response.json({error:'denied'},{status:401});
+    if(url.pathname==='/auth/v1/settings')return Response.json({external:{google:true,apple:false}});
+    if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='pkce'){
+      const payload=JSON.parse(opt.body);
+      if(payload.auth_code !== 'fixture-code' || !/^[A-Za-z0-9_-]{43}$/.test(payload.code_verifier))return Response.json({error:'invalid code'},{status:400});
+      return Response.json({access_token:'goodA',refresh_token:'refreshA',expires_in:1800});
+    }
     if(url.pathname==='/auth/v1/signup')return Response.json({id:A});
     if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='password'){
       if(opt.body?.includes('invalid@example.test'))return Response.json({error:'invalid'},{status:400});
@@ -122,4 +128,121 @@ test('oversized or malformed idea payload cannot write',async()=>withMock(async(
   const malformed=await frontdoor.fetch(req('/api/ideas','POST',{record:{idea:'No UUID'}}),env);
   assert.equal(malformed.status,400);
   assert.equal(rows.size,0);
+}));
+
+test('anonymous visitors can open welcome and account pages, but cannot fetch workspace or app code',async()=>{
+  for(const path of ['/','/landing.html','/signin.html','/create-account.html','/assets/auth-entry.js']) {
+    assert.equal((await frontdoor.fetch(req(path,'GET',undefined,null),env)).status,200,path);
+  }
+  for(const path of ['/index.html','/index','/app','/workspace','/workspace.html','/onboarding.html','/workspace/','/%77orkspace.html']) {
+    const r=await frontdoor.fetch(req(path,'GET',undefined,null),env);
+    assert.equal(r.status,303,path); assert.equal(r.headers.get('location'),'/signin.html');
+    assert.match(r.headers.get('cache-control'),/no-store/);
+  }
+  for(const path of ['/app/index-page.js','/assets/cloud-vault.js','/assets/cinematic-app.css']) {
+    const r=await frontdoor.fetch(req(path,'GET',undefined,null),env);
+    assert.equal(r.status,401,path);
+  }
+});
+test('workspace requires a verified session and cannot be cached or indexed',async()=>withMock(async()=>{
+  const good=await frontdoor.fetch(req('/workspace.html'),env);
+  assert.equal(good.status,200); assert.match(await good.text(),/workspace/);
+  assert.match(good.headers.get('cache-control'),/no-store/);
+  assert.match(good.headers.get('x-robots-tag'),/noindex/);
+  const bad=await frontdoor.fetch(req('/workspace.html','GET',undefined,'forged'),env);
+  assert.equal(bad.status,303);
+  const down=await frontdoor.fetch(req('/workspace.html'),{APP:env.APP});
+  assert.equal(down.status,503);
+}));
+test('workspace session refresh propagates rotated cookies',async()=>withMock(async()=>{
+  const r=await frontdoor.fetch(req('/workspace.html','GET',undefined,'expired',{Cookie:'__Host-tt_access=expired; __Host-tt_refresh=refreshA'}),env);
+  assert.equal(r.status,200); assert.match(r.headers.get('set-cookie'),/rotated/);
+}));
+
+test('vault rejects malformed record shapes before any write',async()=>withMock(async({rows,calls})=>{
+  for(const record of [rec({answers:'invalid'}),rec({status:'invented'}),rec({versions:[{}]}),rec({scorecard:{total:99}})]){
+    const response=await frontdoor.fetch(req('/api/ideas','POST',{record}),env);
+    assert.equal(response.status,400);
+  }
+  assert.equal(rows.size,0);
+  assert.equal(calls.filter(c=>c.path==='/rest/v1/think_tank_idea_records').length,0);
+  const created=await frontdoor.fetch(req('/api/ideas','POST',{record:rec({capabilities:{'agent.run':true}})}),env);
+  assert.equal(created.status,201);
+  assert.equal(Object.hasOwn(rows.get(IDEA).record,'capabilities'),false);
+  const changed=await frontdoor.fetch(req('/api/ideas/'+IDEA,'PUT',{record:rec({answers:[{}]}),expectedRevision:1}),env);
+  assert.equal(changed.status,400);
+  assert.equal(rows.get(IDEA).revision,1);
+}));
+
+test('public guide artwork is available without exposing app code or private workspace',async()=>{
+  for(const name of ['critic','score','synth','match']){
+    const response=await frontdoor.fetch(req('/assets/orb-'+name+'.jpg','GET',undefined,null),env);
+    assert.equal(response.status,200);
+  }
+  assert.equal((await frontdoor.fetch(req('/app/index-page.js','GET',undefined,null),env)).status,401);
+  assert.equal((await frontdoor.fetch(req('/workspace.html','GET',undefined,null),env)).status,303);
+});
+
+test('credential-bearing Supabase requests reject redirects rather than follow them',async()=>{
+  const previous=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(raw,options={})=>{
+    calls.push({url:String(raw),redirect:options.redirect});
+    if(options.redirect==='error')throw new TypeError('redirect refused');
+    return Response.json({id:A,email_confirmed_at:'2026-01-01'});
+  };
+  try{
+    const response=await frontdoor.fetch(req('/api/auth/me'),env);
+    assert.equal(response.status,503);
+    assert.deepEqual(calls,[{url:env.SUPABASE_URL+'/auth/v1/user',redirect:'error'}]);
+    assert.equal(response.headers.get('set-cookie'),null);
+  }finally{globalThis.fetch=previous;}
+});
+
+
+test('social providers fail closed and honor upstream provider settings', async()=>withMock(async({calls})=>{
+  const disabled=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),env);
+  assert.deepEqual(await disabled.json(),{providers:[]});
+  assert.equal(calls.length,0);
+  const active={...env,THINK_TANK_GOOGLE_AUTH_ENABLED:'true',THINK_TANK_APPLE_AUTH_ENABLED:'true'};
+  const available=await frontdoor.fetch(req('/api/auth/providers','GET',undefined,null),active);
+  assert.deepEqual(await available.json(),{providers:['google']});
+  for(const body of [{provider:'apple',accountConsent:true},{provider:'google',accountConsent:false},{provider:'constructor',accountConsent:true}]){
+    const blocked=await frontdoor.fetch(req('/api/auth/oauth/start','POST',body,null),active);
+    assert.equal(blocked.status,400);
+    assert.equal(blocked.headers.get('set-cookie'),null);
+  }
+  const cross=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'google',accountConsent:true},null,{Origin:'https://evil.example'}),active);
+  assert.equal(cross.status,403);
+}));
+
+test('social PKCE callback exchanges only browser-bound codes and returns verified HttpOnly session',async()=>withMock(async({calls})=>{
+  const active={...env,THINK_TANK_GOOGLE_AUTH_ENABLED:'true'};
+  const started=await frontdoor.fetch(req('/api/auth/oauth/start','POST',{provider:'google',accountConsent:true},null),active);
+  assert.equal(started.status,200);
+  const redirect=new URL((await started.json()).url);
+  assert.equal(redirect.origin,env.SUPABASE_URL);
+  assert.equal(redirect.pathname,'/auth/v1/authorize');
+  assert.equal(redirect.searchParams.get('provider'),'google');
+  assert.equal(redirect.searchParams.get('redirect_to'),SITE+'/api/auth/oauth/callback');
+  assert.equal(redirect.searchParams.get('code_challenge_method'),'s256');
+  const cookie=started.headers.get('set-cookie');
+  assert.match(cookie,/Secure; HttpOnly; SameSite=Lax/);
+  const pending=cookie.split(';')[0];
+  const verifier=pending.split('.')[1];
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  assert.equal(redirect.searchParams.get('code_challenge'),Buffer.from(hash).toString('base64url'));
+  const missing=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null),active);
+  assert.equal(missing.status,303);
+  assert.equal(missing.headers.get('location'),'/signin.html?social=unavailable');
+  assert.equal(calls.filter(c=>c.path==='/auth/v1/token').length,0);
+  const invalid=await frontdoor.fetch(req('/api/auth/oauth/callback?code=bad','GET',undefined,null,{Cookie:pending}),active);
+  assert.equal(invalid.headers.get('location'),'/signin.html?social=unavailable');
+  assert.doesNotMatch(invalid.headers.get('set-cookie'),/__Host-tt_access/);
+  const ok=await frontdoor.fetch(req('/api/auth/oauth/callback?code=fixture-code','GET',undefined,null,{Cookie:pending}),active);
+  assert.equal(ok.status,303);
+  assert.equal(ok.headers.get('location'),'/workspace.html');
+  assert.match(ok.headers.get('set-cookie'),/__Host-tt_access=goodA/);
+  assert.match(ok.headers.get('set-cookie'),/__Host-tt_oauth=; Path=\/; Max-Age=0/);
+  assert.equal(await ok.text(),'');
 }));

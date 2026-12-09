@@ -11,6 +11,8 @@
   tools.className = 'row';
   const store = new ThinkTankStores.LocalIdeaStore();
   let aiAvailable = false;
+  let aiPending = false;
+  let sessionGeneration = 0;
   const aiResult = document.createElement('section');
   aiResult.className = 'card';
   aiResult.setAttribute('aria-live', 'polite');
@@ -41,14 +43,19 @@
     }
     return data;
   }
-  async function useAi(ideaId, operation) {
+  async function useAi(ideaId, operation, expectedRevision) {
+    if (!aiAvailable || aiPending) return;
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision<1) return tell('Refresh your vault before requesting AI.');
     const kind = operation === 'synthesize' ? 'a nine-module draft startup package' : 'one follow-up question';
     const agreed = confirm(
-      'Send this saved private idea and its interview answers to Anthropic to generate ' + kind +
+      'Send saved revision ' + expectedRevision + ' of this private idea and its interview answers to Anthropic to generate ' + kind +
       '? Your idea will be shared with an external AI provider for this request. ' +
       'The response will be a draft; Think Tank will not automatically publish or overwrite any work.'
     );
     if (!agreed) return tell('AI request canceled. Nothing was sent.');
+    const generation = sessionGeneration;
+    aiPending = true;
+    aiResult.setAttribute('aria-busy', 'true');
     tell('Requesting an AI draft for the selected private idea…');
     aiResult.hidden = false;
     aiResult.replaceChildren();
@@ -57,8 +64,10 @@
     aiResult.append(status);
     try {
       const data = await call('/api/ai/' + operation, 'POST', {
-        ideaId, externalAIConsent: true
+        ideaId, expectedRevision, externalAIConsent: true
       });
+      if (generation !== sessionGeneration) return;
+      if (data.ideaId !== ideaId || data.sourceVaultRevision !== expectedRevision) throw new Error('AI response does not match the approved idea revision');
       aiResult.replaceChildren();
       const label = document.createElement('p');
       label.textContent = 'AI-generated draft · unverified · no changes saved';
@@ -80,11 +89,26 @@
       } else throw new Error('AI returned an invalid draft');
       tell('AI response ready for your review. Your saved record was not modified.');
     } catch (error) {
+      if (generation !== sessionGeneration) return;
       aiResult.replaceChildren();
       const warning = document.createElement('p');
       warning.textContent = 'AI request not completed: ' + error.message;
-      aiResult.append(warning);
+      aiResult.append(warning,button('Check request receipt (no new AI call)',async()=>{
+        if(generation!==sessionGeneration)return;
+        try {
+          const {executionReceipt:r}=await call('/api/ai/receipt','POST',{ideaId,expectedRevision,action:operation});
+          if(generation!==sessionGeneration)return;
+          tell('Receipt '+r.id+': '+r.status+'. This does not recover the draft or prove provider billing.');
+        } catch (lookupError) {
+          if(generation===sessionGeneration)tell('Receipt lookup: '+lookupError.message+'. No AI retry was made.');
+        }
+      }));
       tell('AI request failed. Your saved ideas remain unchanged.');
+    } finally {
+      if (generation === sessionGeneration) {
+        aiPending = false;
+        aiResult.removeAttribute('aria-busy');
+      }
     }
   }
   async function refresh() {
@@ -110,8 +134,8 @@
         row.className = 'row';
         row.append(
           itemButton,
-          button('Ask AI a question', () => useAi(item.id, 'interview')),
-          button('Draft startup package', () => useAi(item.id, 'synthesize'))
+          button('Ask AI a question', () => useAi(item.id, 'interview', item.revision)),
+          button('Draft startup package', () => useAi(item.id, 'synthesize', item.revision))
         );
         list.append(row);
       } else {
@@ -140,6 +164,12 @@
     if (!confirm('Sign out? Your browser still holds local ideas. Export a copy and clear browser data before sharing this device.')) return;
     try {
       await call('/api/auth/logout', 'POST', {});
+      sessionGeneration++;
+      aiAvailable = false;
+      aiPending = false;
+      aiResult.replaceChildren();
+      aiResult.hidden = true;
+      aiResult.removeAttribute('aria-busy');
       tools.replaceChildren();
       list.replaceChildren();
       const link = document.createElement('a');

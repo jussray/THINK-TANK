@@ -1,8 +1,29 @@
-import { handleAiAction } from './ai-gateway.mjs';
+import '../app/contracts/runtime-contracts.js';
+import { handleAiAction, aiLedgerReady } from './ai-gateway.mjs';
+import { receiptKey } from './ai-receipts.mjs';
 // Account session and private-vault API for the public Think Tank Worker.
 const TABLE = 'think_tank_idea_records';
 const COOKIE_ACCESS = '__Host-tt_access';
 const COOKIE_REFRESH = '__Host-tt_refresh';
+const COOKIE_OAUTH = '__Host-tt_oauth';
+const OAUTH_PROVIDERS = Object.freeze({ google: 'THINK_TANK_GOOGLE_AUTH_ENABLED', apple: 'THINK_TANK_APPLE_AUTH_ENABLED' });
+function providerEnabled(env, provider) {
+  return Object.hasOwn(OAUTH_PROVIDERS, provider) && env[OAUTH_PROVIDERS[provider]] === 'true';
+}
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function oauthRedirect(path, cookies = []) {
+  const headers = new Headers({ Location: path, 'Cache-Control': 'no-store, private', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
+  for (const value of cookies) headers.append('Set-Cookie', value);
+  return new Response(null, { status: 303, headers });
+}
+async function availableProviders(env) {
+  const enabled = Object.keys(OAUTH_PROVIDERS).filter(p => providerEnabled(env, p));
+  if (!enabled.length) return [];
+  const settings = await upstream(env, '/auth/v1/settings', 'GET');
+  return settings.ok ? enabled.filter(p => settings.body?.external?.[p] === true) : [];
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEFAULT_ORIGIN = 'https://thinktank.jussco.company';
 const MAX_BODY_BYTES = 1_000_000;
@@ -72,7 +93,7 @@ async function upstream(env, path, method, data, bearer) {
   if (bearer) headers.Authorization = 'Bearer ' + bearer;
   if (path.startsWith('/rest/v1/') && ['POST', 'PATCH'].includes(method)) headers.Prefer = 'return=representation';
   const response = await fetch(env.SUPABASE_URL + path, {
-    method, headers, body: data === undefined ? undefined : JSON.stringify(data),
+    method, headers, redirect: 'error', body: data === undefined ? undefined : JSON.stringify(data),
     signal: AbortSignal.timeout(12000)
   });
   const text = await response.text();
@@ -97,12 +118,16 @@ async function authenticate(request, env) {
   const user = await verifiedUser(env, refreshed.body.access_token);
   return user ? { user, token: refreshed.body.access_token, set: sessionCookies(refreshed.body) } : null;
 }
-function validIdea(body, id = null) {
+function validatedIdea(body, id = null) {
   const record = body?.record;
   if (!record || typeof record !== 'object' || Array.isArray(record) || record.schemaVersion !== 'IdeaRecordV1' ||
       typeof record.id !== 'string' || !UUID.test(record.id) || (id && id !== record.id) ||
-      typeof record.idea !== 'string' || !record.idea.trim() || record.idea.length > 4000) return false;
-  return true;
+      typeof record.idea !== 'string' || !record.idea.trim() || record.idea.length > 4000) return null;
+  try {
+    return globalThis.ThinkTankContracts.normalizeIdeaRecordV1(record);
+  } catch {
+    return null;
+  }
 }
 function safeMember(user) {
   return { userId: user.id, email: typeof user.email === 'string' ? user.email : null };
@@ -118,6 +143,42 @@ export async function api(request, env, pathname) {
     catch (error) { return result({ error: error.message === 'Payload too large' ? 'Payload too large' : 'Invalid JSON request' }, error.message === 'Payload too large' ? 413 : 400); }
   }
   try {
+    if (pathname === '/api/auth/providers' && method === 'GET') {
+      return result({ providers: await availableProviders(env) });
+    }
+    if (pathname === '/api/auth/oauth/start' && method === 'POST') {
+      const provider = body?.provider;
+      const origin = env.PUBLIC_ORIGIN || DEFAULT_ORIGIN;
+      if (new URL(request.url).origin !== origin || body?.accountConsent !== true ||
+          typeof provider !== 'string' || !(await availableProviders(env)).includes(provider)) {
+        return result({ error: 'Social sign-in is unavailable or consent is missing' }, 400);
+      }
+      const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+      const authorize = new URL(env.SUPABASE_URL + '/auth/v1/authorize');
+      authorize.searchParams.set('provider', provider);
+      authorize.searchParams.set('redirect_to', origin + '/api/auth/oauth/callback');
+      authorize.searchParams.set('code_challenge', challenge);
+      authorize.searchParams.set('code_challenge_method', 's256');
+      return result({ url: authorize.toString() }, 200, [cookie(COOKIE_OAUTH, provider + '.' + verifier, 600)]);
+    }
+    if (pathname === '/api/auth/oauth/callback' && method === 'GET') {
+      const clear = cookie(COOKIE_OAUTH, '', 0);
+      const fail = () => oauthRedirect('/signin.html?social=unavailable', [clear]);
+      const url = new URL(request.url);
+      const pending = (cookiesFor(request)[COOKIE_OAUTH] || '').split('.');
+      const [provider, verifier] = pending;
+      const code = url.searchParams.get('code');
+      if (url.origin !== (env.PUBLIC_ORIGIN || DEFAULT_ORIGIN) || pending.length !== 2 ||
+          !providerEnabled(env, provider) || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '') ||
+          !code || code.length > 1024 || url.searchParams.has('error')) return fail();
+      try {
+        const exchanged = await upstream(env, '/auth/v1/token?grant_type=pkce', 'POST', { auth_code: code, code_verifier: verifier });
+        if (!exchanged.ok || !exchanged.body?.access_token || !exchanged.body?.refresh_token ||
+            !(await verifiedUser(env, exchanged.body.access_token))) return fail();
+        return oauthRedirect('/workspace.html', [clear, ...sessionCookies(exchanged.body)]);
+      } catch { return fail(); }
+    }
     if (pathname === '/api/auth/signup' && method === 'POST') {
       const email = body?.email, password = body?.password;
       if (typeof email !== 'string' || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email) ||
@@ -151,11 +212,32 @@ export async function api(request, env, pathname) {
           session.user.id === env.THINK_TANK_AI_OWNER_USER_ID &&
           typeof env.ANTHROPIC_API_KEY === 'string' && Boolean(env.ANTHROPIC_API_KEY) &&
           typeof env.THINK_TANK_AI_MODEL === 'string' && Boolean(env.THINK_TANK_AI_MODEL.trim()) &&
-          typeof env.AI_RATE_LIMIT?.limit === 'function',
+          typeof env.AI_RATE_LIMIT?.limit === 'function' && aiLedgerReady(env),
         requiresExplicitConsent: true,
         provider: 'Anthropic',
         source: 'selected-private-idea'
       }, 200, session.set);
+    }
+    // Recovery is owner-scoped and never calls a model or consumes a request allowance.
+    if (pathname === '/api/ai/receipt') {
+      if (method !== 'POST') return result({error:'Method not allowed'},405,session.set);
+      if (session.user.id !== env.THINK_TANK_AI_OWNER_USER_ID) return result({error:'Receipt not found'},404,session.set);
+      if (typeof env.AI_RECEIPTS?.idFromName !== 'function' || typeof env.AI_RECEIPTS?.get !== 'function') return result({error:'Receipt service unavailable'},503,session.set);
+      if (typeof body?.ideaId !== 'string' || !UUID.test(body.ideaId) ||
+          !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1 ||
+          !['interview','synthesize'].includes(body.action) ||
+          (body.answer !== undefined && (body.action !== 'interview' || typeof body.answer !== 'string' || !body.answer.trim() || body.answer.length > 8000))) {
+        return result({error:'Invalid receipt lookup'},400,session.set);
+      }
+      const key = await receiptKey(body.ideaId,body.expectedRevision,body.action,body.answer);
+      const ledger = env.AI_RECEIPTS.get(env.AI_RECEIPTS.idFromName(session.user.id));
+      const found = await ledger.fetch(new Request('https://internal.invalid/lookup',{method:'POST',body:JSON.stringify({key})}));
+      if (found.status === 404) return result({error:'Receipt not found'},404,session.set);
+      if (!found.ok) return result({error:'Receipt service unavailable'},503,session.set);
+      const r = await found.json();
+      if (!UUID.test(r?.id ?? '') || r.action !== body.action || r.revision !== body.expectedRevision ||
+          !['reserved','completed','uncertain'].includes(r.status)) return result({error:'Invalid receipt'},503,session.set);
+      return result({executionReceipt:{id:r.id,action:r.action,revision:r.revision,status:r.status,executionAuthority:false}},200,session.set);
     }
     if (pathname === '/api/ai/interview' || pathname === '/api/ai/synthesize') {
       if (method !== 'POST') return result({ error: 'Method not allowed' },405);
@@ -167,8 +249,9 @@ export async function api(request, env, pathname) {
       return got.ok && Array.isArray(got.body) ? result({ ideas: got.body }, 200, session.set) : result({ error: 'Idea vault unavailable' }, 503);
     }
     if (pathname === '/api/ideas' && method === 'POST') {
-      if (!validIdea(body)) return result({ error: 'Invalid IdeaRecordV1' }, 400);
-      const data = { id: body.record.id, owner_user_id: session.user.id, title: body.record.idea, record: body.record, revision: 1 };
+      const record = validatedIdea(body);
+      if (!record) return result({ error: 'Invalid IdeaRecordV1' }, 400, session.set);
+      const data = { id: record.id, owner_user_id: session.user.id, title: record.idea, record, revision: 1 };
       const got = await upstream(env, '/rest/v1/' + TABLE, 'POST', data, session.token);
       if (got.status === 409 || got.body?.code === '23505') return result({ error: 'Already stored; retrieve the current revision before updating' }, 409);
       if (!got.ok) return result({ error: 'Idea was not saved' }, 503);
@@ -183,10 +266,11 @@ export async function api(request, env, pathname) {
         return got.ok && Array.isArray(got.body) ? (got.body[0] ? result({ idea: got.body[0] }, 200, session.set) : result({ error: 'Not found' }, 404)) : result({ error: 'Idea vault unavailable' }, 503);
       }
       if (method === 'PUT') {
-        if (!validIdea(body, id) || !Number.isInteger(body.expectedRevision) || body.expectedRevision < 1) return result({ error: 'Invalid revision or IdeaRecordV1' }, 400);
+        const record = validatedIdea(body, id);
+        if (!record || !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1) return result({ error: 'Invalid revision or IdeaRecordV1' }, 400, session.set);
         const expected = body.expectedRevision;
         const query = new URLSearchParams({ id: 'eq.' + id, owner_user_id: 'eq.' + session.user.id, revision: 'eq.' + expected, select: 'id,revision' });
-        const got = await upstream(env, '/rest/v1/' + TABLE + '?' + query, 'PATCH', { record: body.record, title: body.record.idea, revision: expected + 1, updated_at: new Date().toISOString() }, session.token);
+        const got = await upstream(env, '/rest/v1/' + TABLE + '?' + query, 'PATCH', { record, title: record.idea, revision: expected + 1, updated_at: new Date().toISOString() }, session.token);
         return got.ok && Array.isArray(got.body) ? (got.body[0] ? result({ saved: true, revision: got.body[0].revision }, 200, session.set) : result({ error: 'Conflict or inaccessible idea; reload before saving' }, 409)) : result({ error: 'Idea was not saved' }, 503);
       }
     }
