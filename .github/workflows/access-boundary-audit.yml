@@ -35,7 +35,6 @@ jobs:
           node --check scripts/verify-access-boundary.mjs
           node --check scripts/owner-login-evidence.mjs
           node --check scripts/verify-owner-login-witness.mjs
-          node --test tests/scripts/access-boundary-contract.test.js tests/scripts/public-access-docs.test.js tests/scripts/live-origin-policy.test.js
       - name: Run complete Node unit and static artifact acceptance checks
         env:
           THINK_TANK_SOURCE_SHA: ${{ github.sha }}
