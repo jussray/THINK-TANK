@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/**'
       - 'tests/scripts/verify-live-workflow.test.js'
+      - 'tests/scripts/build-cutover-proof.test.js'
+      - 'scripts/verify-build-cutover.mjs'
   # A required check must run on every PR, including code-only changes.
   pull_request:
   workflow_dispatch:
@@ -36,3 +38,5 @@ jobs:
           node-version: 22
       - name: Guard the independent live-verification step
         run: node --test tests/scripts/verify-live-workflow.test.js
+      - name: Verify target-specific Worker cutover proof without credentials
+        run: node --test tests/scripts/build-cutover-proof.test.js
