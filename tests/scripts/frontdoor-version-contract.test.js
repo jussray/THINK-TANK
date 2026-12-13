@@ -8,7 +8,7 @@ async function inspect(value) {
 }
 test('matching complete active account configuration returns no binding values', async () => {
   const receipt = await inspect(extendedFixture());
-  assert.deepEqual(receipt, {status:'configuration-consistent',activeVersion:'fixture-version',bindingCount:9});
+  assert.deepEqual(receipt, {status:'configuration-consistent',activeVersion:'fixture-version',bindingCount:10});
 });
 test('settings present but active version missing account bindings fails closed with names only', async () => {
   const x = extendedFixture(); x.version.resources.bindings = x.version.resources.bindings.slice(0,1);
@@ -48,6 +48,7 @@ test('syntax check runs on all PRs and front-door bundling cannot publish', () =
 function extendedFixture() {
   const x=fixture();
   const bindings=[
+    {name:"JUSSPAY",type:"service",service:"jusspay"},
     {name:"AI_RECEIPTS",type:"durable_object_namespace",class_name:"AiReceipts",namespace_id:"a".repeat(32)},
     {name:"FIRECRAWL_RESEARCH_BUDGET",type:"durable_object_namespace",class_name:"FirecrawlResearchBudget",namespace_id:"b".repeat(32)},
     {name:"AI_RATE_LIMIT",type:"ratelimit",namespace_id:"20261125",simple:{limit:5,period:60}},
@@ -59,7 +60,7 @@ function extendedFixture() {
   return x;
 }
 test('reviewed research bindings require exact namespace, class and limit parity', async () => {
-  assert.deepEqual(await inspect(extendedFixture()),{status:"configuration-consistent",activeVersion:"fixture-version",bindingCount:9});
+  assert.deepEqual(await inspect(extendedFixture()),{status:"configuration-consistent",activeVersion:"fixture-version",bindingCount:10});
   for (const mutate of [
     x=>x.version.resources.bindings.find(b=>b.name==="AI_RECEIPTS").namespace_id="c".repeat(32),
     x=>x.version.resources.bindings.find(b=>b.name==="FIRECRAWL_RESEARCH_BUDGET").class_name="Other",
@@ -99,4 +100,23 @@ test('omitted mitigation timeout and explicit zero represent the same safe defau
   const x=extendedFixture();
   x.version.resources.bindings.find(b=>b.name==="AI_RATE_LIMIT").simple.mitigation_timeout=0;
   assert.equal((await inspect(x)).status,"configuration-consistent");
+});
+
+test('JussPay entitlement service must be present and target the reviewed production service', async () => {
+  const missing=extendedFixture();
+  missing.settings.bindings=missing.settings.bindings.filter(b=>b.name!=="JUSSPAY");
+  missing.version.resources.bindings=missing.version.resources.bindings.filter(b=>b.name!=="JUSSPAY");
+  await assert.rejects(()=>inspect(missing),/Required front-door binding missing or wrong type: JUSSPAY/);
+  for(const mutate of [
+    b=>b.service="other-worker",
+    b=>b.environment="preview",
+    b=>b.entrypoint="Other",
+  ]){
+    const x=extendedFixture();
+    for(const list of [x.settings.bindings,x.version.resources.bindings])mutate(list.find(b=>b.name==="JUSSPAY"));
+    await assert.rejects(()=>inspect(x),/Unexpected JUSSPAY service target/);
+  }
+  const drift=extendedFixture();
+  drift.version.resources.bindings.find(b=>b.name==="JUSSPAY").service="other-worker";
+  await assert.rejects(()=>inspect(drift),/Active service binding differs/);
 });
