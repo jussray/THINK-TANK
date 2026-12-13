@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyCutover } from '../../scripts/verify-build-cutover.mjs';
+import { verifyCutover } from '../scripts/verify-build-cutover.mjs';
 
 const tag = '0123456789abcdef0123456789abcdef';
 const target = 'think-tank-public-front-door';
