@@ -80,6 +80,34 @@
       form.after(section);
     } catch { /* Email account entry remains available. */ }
   }
+  function setupCode() {
+    if (signup) return;
+    const section = document.createElement('section');
+    section.setAttribute('aria-label', 'Email code sign-in');
+    const divider = document.createElement('div'); divider.className = 'or'; divider.textContent = 'or use an email code';
+    const request = document.createElement('button'); request.type = 'button'; request.className = 'btn-social'; request.textContent = 'Email me a sign-in code';
+    const code = document.createElement('input'); code.type = 'text'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code';
+    code.placeholder = 'Sign-in code'; code.setAttribute('aria-label', 'Sign-in code'); code.style.marginTop = '12px';
+    const verify = document.createElement('button'); verify.type = 'button'; verify.className = 'btn-social'; verify.textContent = 'Verify code'; verify.style.marginTop = '12px';
+    request.addEventListener('click', async () => {
+      const value = email?.value.trim() || '';
+      if (!value) return say('Enter your email first.');
+      request.disabled = true;
+      try { const data = await api('/api/auth/request-code', { email: value }); say(data.message || 'If this address has an account, a sign-in code may arrive.'); }
+      catch { say('Code request could not be completed. Try again.'); }
+      finally { request.disabled = false; }
+    });
+    verify.addEventListener('click', async () => {
+      const value = email?.value.trim() || '';
+      if (!value || !code.value.trim()) return say('Enter your email and sign-in code.');
+      verify.disabled = true;
+      try { await api('/api/auth/verify-code', { email: value, code: code.value.trim() }); code.value = ''; window.location.assign('./workspace.html'); }
+      catch (error) { code.value = ''; say(error instanceof Error ? error.message : 'Sign-in code was not accepted.'); }
+      finally { verify.disabled = false; }
+    });
+    section.append(divider, request, code, verify);
+    form.after(section);
+  }
   async function initialize() {
     try {
       const response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
@@ -94,6 +122,7 @@
       say(signup ? 'Create your private account. You will need to verify your email before signing in.' :
         'Use your verified account to access your private cloud vault.');
       if (new URLSearchParams(window.location.search).get('social') === 'unavailable') say('Social sign-in was not completed. Try again or use email.');
+      setupCode();
       void setupSocial();
     } catch {
       enable(false);

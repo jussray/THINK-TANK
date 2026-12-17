@@ -213,6 +213,26 @@ export async function api(request, env, pathname) {
       if (!user) return result({ error: 'Verify your email before signing in' }, 403);
       return result({ user: safeMember(user) }, 200, sessionCookies(signed.body));
     }
+    if (pathname === '/api/auth/request-code' && method === 'POST') {
+      const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (!email || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return result({ error: 'Use a valid email' }, 400);
+      // Chief email-code parity: login never enrolls (create_user:false) and the
+      // response is generic so account existence is never disclosed.
+      await upstream(env, '/auth/v1/otp', 'POST', { email, create_user: false }).catch(() => null);
+      return result({ message: 'If this address has an account, a sign-in code may arrive.' }, 202);
+    }
+    if (pathname === '/api/auth/verify-code' && method === 'POST') {
+      const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const code = typeof body?.code === 'string' ? body.code.trim() : '';
+      if (!email || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email) || !/^\d{6,10}$/.test(code)) {
+        return result({ error: 'Email and sign-in code required' }, 400);
+      }
+      const signed = await upstream(env, '/auth/v1/verify', 'POST', { type: 'email', email, token: code });
+      if (!signed.ok || !signed.body?.access_token || !signed.body?.refresh_token) return result({ error: 'Incorrect or expired sign-in code' }, 401);
+      const user = await verifiedUser(env, signed.body.access_token);
+      if (!user) return result({ error: 'Verify your email before signing in' }, 403);
+      return result({ user: safeMember(user) }, 200, sessionCookies(signed.body));
+    }
     if (pathname === '/api/auth/logout' && method === 'POST') {
       const token = cookiesFor(request)[COOKIE_ACCESS];
       if (token) await upstream(env, '/auth/v1/logout', 'POST', undefined, token).catch(() => null);
