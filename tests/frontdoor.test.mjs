@@ -50,6 +50,8 @@ async function withMock(fn) {
       return Response.json({access_token:'goodA',refresh_token:'refreshA',expires_in:1800});
     }
     if(url.pathname==='/auth/v1/signup')return Response.json({id:A});
+    if(url.pathname==='/auth/v1/otp'){const payload=JSON.parse(opt.body);assert.equal(payload.create_user,false);return Response.json({});}
+    if(url.pathname==='/auth/v1/verify'){const payload=JSON.parse(opt.body);if(payload.type!=='email'||payload.token!=='123456')return Response.json({error:'invalid'},{status:400});return Response.json({access_token:'goodA',refresh_token:'refreshA',expires_in:3600});}
     if(url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='password'){
       if(opt.body?.includes('invalid@example.test'))return Response.json({error:'invalid'},{status:400});
       return Response.json({access_token:'goodA',refresh_token:'refreshA',expires_in:1800});
@@ -107,6 +109,15 @@ test('login has verified HttpOnly cookies but no tokens in JSON',async()=>withMo
   assert.doesNotMatch(JSON.stringify(await good.json()),/goodA|refreshA/);
   const wrong=await frontdoor.fetch(req('/api/auth/login','POST',{email:'invalid@example.test',password:'longpassword123'},null),env);
   assert.equal(wrong.status,401);
+}));
+test('email code login is generic, never enrolls, and verifies before session',async()=>withMock(async()=>{
+  const requested=await frontdoor.fetch(req('/api/auth/request-code','POST',{email:'a@example.test'},null),env);
+  assert.equal(requested.status,202);assert.equal(requested.headers.get('set-cookie'),null);
+  const wrong=await frontdoor.fetch(req('/api/auth/verify-code','POST',{email:'a@example.test',code:'000000'},null),env);
+  assert.equal(wrong.status,401);assert.equal(wrong.headers.get('set-cookie'),null);
+  const good=await frontdoor.fetch(req('/api/auth/verify-code','POST',{email:'a@example.test',code:'123456'},null),env);
+  assert.equal(good.status,200);assert.match(good.headers.get('set-cookie'),/__Host-tt_access/);
+  assert.doesNotMatch(JSON.stringify(await good.json()),/goodA|refreshA/);
 }));
 test('anonymous sessions cannot list or write private ideas',async()=>withMock(async()=>{
   const a=await frontdoor.fetch(req('/api/ideas','GET',undefined,null),env);
