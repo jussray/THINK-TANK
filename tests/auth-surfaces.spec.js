@@ -19,10 +19,40 @@ test('verified sign-in navigates to the workspace without URL credential leakage
   await expect(page.locator('#password')).toBeEnabled();
   await page.locator('#email').fill('a@example.test');
   await page.locator('#password').fill('a-strong-demo-password');
-  await page.getByRole('button', {name:/Sign in/i}).click();
+  await page.locator('#signin-form').getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/workspace\.html$/);
   expect(page.url()).not.toContain('a@example.test');
   expect(page.url()).not.toContain('a-strong-demo-password');
+});
+
+test('email-code sign-in uses its own endpoints and keeps the code out of the URL', async ({ page }) => {
+  const email = 'a@example.test';
+  const code = '246810';
+  await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: { service: 'think-tank-auth-v1' } }));
+  await page.route('**/api/auth/providers', route => route.fulfill({ json: { providers: [] } }));
+  await page.route('**/api/auth/request-code', route => route.fulfill({ status: 202, json: { message: 'Check your email for a sign-in code.' } }));
+  await page.route('**/api/auth/verify-code', route => route.fulfill({ json: { user: { userId: 'test-user', email } } }));
+  let passwordRequests = 0;
+  await page.route('**/api/auth/login', route => {
+    passwordRequests++;
+    return route.fulfill({ status: 400, json: { error: 'Unexpected password sign-in' } });
+  });
+
+  await page.goto('/signin.html');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  const section = page.getByRole('region', { name: 'Email code sign-in' });
+  const requested = page.waitForRequest('**/api/auth/request-code');
+  await section.getByRole('button', { name: 'Email me a sign-in code', exact: true }).click();
+  expect((await requested).postDataJSON()).toEqual({ email });
+  await expect(page.locator('#accountStatus')).toContainText('Check your email');
+  await section.getByRole('textbox', { name: 'Sign-in code', exact: true }).fill(code);
+  const verified = page.waitForRequest('**/api/auth/verify-code');
+  await section.getByRole('button', { name: 'Sign in with code', exact: true }).click();
+  expect((await verified).postDataJSON()).toEqual({ email, code });
+  await expect(page).toHaveURL(/workspace\.html$/);
+  expect(page.url()).not.toContain(email);
+  expect(page.url()).not.toContain(code);
+  expect(passwordRequests).toBe(0);
 });
 
 test('signup requires consent and password match before using the account API', async ({ page }) => {
