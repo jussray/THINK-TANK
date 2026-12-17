@@ -602,3 +602,11 @@ test('research status and execution verify paid access before touching a provide
   assert.equal(touched, 0);
   assert.ok(calls.every(call => call.path === '/auth/v1/user'));
 }));
+
+test('auth entry exposes email code controls without ambiguous sign-in label',()=>{
+  const source=readFileSync(new URL('../assets/auth-entry.js',import.meta.url),'utf8');
+  assert.match(source,/Email me a sign-in code/);
+  assert.match(source,/verify\.textContent = 'Verify code'/);
+  assert.match(source,/\/api\/auth\/request-code/);
+  assert.match(source,/\/api\/auth\/verify-code/);
+});
