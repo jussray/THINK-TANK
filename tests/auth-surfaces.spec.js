@@ -47,7 +47,7 @@ test('email-code sign-in uses its own endpoints and keeps the code out of the UR
   await expect(page.locator('#accountStatus')).toContainText('Check your email');
   await section.getByRole('textbox', { name: 'Sign-in code', exact: true }).fill(code);
   const verified = page.waitForRequest('**/api/auth/verify-code');
-  await section.getByRole('button', { name: 'Sign in with code', exact: true }).click();
+  await section.getByRole('button', { name: 'Verify code', exact: true }).click();
   expect((await verified).postDataJSON()).toEqual({ email, code });
   await expect(page).toHaveURL(/workspace\.html$/);
   expect(page.url()).not.toContain(email);
