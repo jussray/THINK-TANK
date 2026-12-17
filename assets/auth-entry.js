@@ -88,7 +88,7 @@
     const request = document.createElement('button'); request.type = 'button'; request.className = 'btn-social'; request.textContent = 'Email me a sign-in code';
     const code = document.createElement('input'); code.type = 'text'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code';
     code.placeholder = 'Sign-in code'; code.setAttribute('aria-label', 'Sign-in code'); code.style.marginTop = '12px';
-    const verify = document.createElement('button'); verify.type = 'button'; verify.className = 'btn-social'; verify.textContent = 'Sign in with code'; verify.style.marginTop = '12px';
+    const verify = document.createElement('button'); verify.type = 'button'; verify.className = 'btn-social'; verify.textContent = 'Verify code'; verify.style.marginTop = '12px';
     request.addEventListener('click', async () => {
       const value = email?.value.trim() || '';
       if (!value) return say('Enter your email first.');
