@@ -1,4 +1,11 @@
 # Think Tank
-> A private thinking workspace for founders and creators. Explore possibilities and move forward with clarity.
 
-- [Think Tank](https://thinktank.jussco.company/): Where ideas become companies.
+> Think Tank is a private thinking workspace by Juss & Co. The public front door is live; the workspace itself requires a verified account. Paid access is not currently offered for purchase on this site.
+
+Public pages:
+- Landing: https://thinktank.jussco.company/
+- Sign in: https://thinktank.jussco.company/signin.html
+- Create account: https://thinktank.jussco.company/create-account.html
+- Runtime manifest: https://thinktank.jussco.company/version.json
+
+The app, workspace, and account data are private and are not available to anonymous visitors or crawlers.
