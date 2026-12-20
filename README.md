@@ -1,5 +1,18 @@
 # THINK-TANK
 
+## Current evidence snapshot — 2026-12-20
+
+**Current main:** `328fe9b757539a52cc40ba9bd764589360330d46`.
+
+- **Verified on this main:** the interview-loop Playwright suite passed 56 tests, covering the local-first deterministic Idea Record flow, recovery, import/export, capability-policy behavior and mobile layout. This is browser proof for the tested application slice, not proof of hosted accounts, provider AI, billing or cross-device sync.
+- **Access configuration: PARTIALLY VERIFIED; deployed binding gate FAILED.** The read-only configuration audit confirmed the intended public bypass, owner-only origin policy and service binding. The deployed front-door version check failed because version 10 lacks the required `FIRECRAWL_RESEARCH_BUDGET` binding.
+- **Runtime drift confirmed:** current source declares the Firecrawl research binding, while the 100%-traffic front-door Worker version 10 (deployed 2026-12-13) does not contain it. Both `TT_FIRECRAWL_ENABLED` and `TT_EXA_ENABLED` are false in that serving version. Provider-backed research is therefore **not launched**.
+- **Deployment: HELD.** The manual cutover workflow requires exact-current-main authority and explicit cutover confirmation. Do not create bindings, alter shared Access policies, or deploy around that workflow.
+- **Verified product boundary remains V0:** deterministic local-first interview, Idea Record persistence/recovery, portable import/export and heuristic analysis. External provider execution, hosted account persistence, team, billing and API access are not verified.
+
+The [Playwright proof](https://github.com/jussray/THINK-TANK/actions/runs/50637660109) and [Access boundary audit](https://github.com/jussray/THINK-TANK/actions/runs/50637660069) must be read together: a green product browser suite does not erase the failed deployed-binding gate. Re-read the live Worker version, binding inventory, Access policy and exact main before changing this snapshot.
+
+
 Think Tank interviews a founder's idea, challenges the answers, scores a fixed rubric, synthesizes a durable Idea Record, and preserves versions for later pivots.
 
 ## Current verified product boundary
