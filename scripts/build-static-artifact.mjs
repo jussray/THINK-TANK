@@ -12,6 +12,7 @@ const requiredFiles = [
   'landing.html',
   'onboarding.html',
   'robots.txt',
+  'llms.txt',
   'sitemap.xml',
   'signin.html',
   'create-account.html',
