@@ -2,7 +2,7 @@
 
 ## Current evidence snapshot — 2026-12-20
 
-**Current main:** `328fe9b757539a52cc40ba9bd764589360330d46`.
+**Application-code commit audited:** `328fe9b757539a52cc40ba9bd764589360330d46`. The status update is documentation-only; the live front-door binding mismatch remains.
 
 - **Verified on this main:** the interview-loop Playwright suite passed 56 tests, covering the local-first deterministic Idea Record flow, recovery, import/export, capability-policy behavior and mobile layout. This is browser proof for the tested application slice, not proof of hosted accounts, provider AI, billing or cross-device sync.
 - **Access configuration: PARTIALLY VERIFIED; deployed binding gate FAILED.** The read-only configuration audit confirmed the intended public bypass, owner-only origin policy and service binding. The deployed front-door version check failed because version 10 lacks the required `FIRECRAWL_RESEARCH_BUDGET` binding.
