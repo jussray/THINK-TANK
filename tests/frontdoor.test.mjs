@@ -610,3 +610,15 @@ test('auth entry exposes email code controls without ambiguous sign-in label',()
   assert.match(source,/\/api\/auth\/request-code/);
   assert.match(source,/\/api\/auth\/verify-code/);
 });
+
+// Recurrence guard (2026-12-22 lane1): discovery files are public. Live
+// /llms.txt 303-redirected to sign-in while robots/sitemap/version were 200,
+// because the deployed front door predated the allowlist. Source must keep
+// these anonymous; deployment is the separately gated manual dispatch.
+test('discovery files are anonymous public routes, never sign-in redirects', async () => {
+  for (const path of ['/llms.txt', '/robots.txt', '/sitemap.xml', '/version.json']) {
+    const response = await frontdoor.fetch(req(path, 'GET', undefined, null), env);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('location'), null, path);
+  }
+});
