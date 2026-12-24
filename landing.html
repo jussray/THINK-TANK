@@ -45,6 +45,7 @@
   --rose:#E0708A;
   --nav-bg:rgba(10,7,16,.82);
   --guides-bg:rgba(18,12,28,.72);
+  --lower-glass:rgba(18,12,28,.92);
   --guide-bg:linear-gradient(180deg,rgba(23,16,38,.9),rgba(12,8,20,.96));
   --display:'Playfair Display',Georgia,'Times New Roman',serif;
   --ui:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -543,6 +544,7 @@ body:has(.tt-theme-toggle:checked){
   --violet-btn:#C08A34;
   --nav-bg:rgba(247,239,223,.88);
   --guides-bg:rgba(248,240,224,.84);
+  --lower-glass:rgba(253,248,236,.94);
   --guide-bg:linear-gradient(180deg,rgba(253,248,236,.96),rgba(241,229,203,.96));
   color-scheme:light;
 }
@@ -672,10 +674,23 @@ body:has(.tt-theme-toggle:checked) .card{background:rgba(250,242,226,.83);}
 }
 
 
-/* Public introduction remains a readable glass panel in both themes. */
-#truth { background:var(--guides-bg); border:1px solid var(--edge-soft); border-radius:18px; margin-block:24px; padding:26px; }
-#truth p { margin-top:12px; }
-#truth a { text-decoration:underline; }
+/* Bottom information glass: retain the scenic world outside these panels. */
+#truth,#pricing {
+  width:calc(100% - 32px);max-width:76ch;margin:24px auto;
+  padding:clamp(18px,3vw,26px);border:1px solid var(--edge);
+  border-radius:18px;background:var(--lower-glass);backdrop-filter:blur(12px);
+  color:var(--ink-dim);font-size:15px;line-height:1.65;
+}
+#truth h2,#pricing h2 { color:var(--ink);font-size:clamp(20px,2.3vw,26px);line-height:1.25; }
+#pricing h3 { color:var(--ink);font-size:18px;margin-top:20px; }
+#truth p,#pricing p { margin-top:12px; }
+#pricing strong { color:var(--ink);font-weight:600; }
+#truth a { color:var(--violet-soft);text-decoration:underline;text-underline-offset:3px; }
+#truth a:focus-visible { outline:2px solid var(--violet-soft);outline-offset:3px; }
+.foot-in { color:var(--ink-dim); }
+@media(prefers-reduced-transparency:reduce){
+  #truth,#pricing { backdrop-filter:none;background:var(--panel); }
+}
 
 /* Public marketing only: four role illustrations, never private app panels. */
 .public-guides{padding-block:12px 0}

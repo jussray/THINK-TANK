@@ -144,3 +144,30 @@ test('welcome guide portraits have distinct motion and respect reduced motion', 
     .toEqual(['none', 'none', 'none', 'none']);
   await expect(page.getByTestId('idea-input')).toHaveCount(0);
 });
+
+test('lower glass keeps About and Pricing readable in both themes on desktop and mobile',async({page})=>{
+  for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
+    await page.setViewportSize(viewport);
+    await page.goto('/landing.html');
+    for(const day of [false,true]){
+      if(day)await page.locator('label[for="tt-theme-toggle"]').click();
+      const state=await page.evaluate(()=>{
+        const lum=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+        const parse=s=>s.match(/[\d.]+/g).map(Number);
+        const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+        return Array.from(document.querySelectorAll('#truth,#pricing'),panel=>{
+          const css=getComputedStyle(panel),bg=parse(css.backgroundColor),alpha=bg[3]??1;
+          const backdrop=document.getElementById('tt-theme-toggle').checked?0:255;
+          const worst=bg.slice(0,3).map(v=>v*alpha+backdrop*(1-alpha));
+          const colors=[...panel.querySelectorAll('p,h2,h3,a,strong')].map(e=>parse(getComputedStyle(e).color).slice(0,3));
+          return {alpha,contrast:Math.min(...colors.map(c=>ratio(c,worst))),size:parseFloat(css.fontSize),blur:css.backdropFilter};
+        });
+      });
+      expect(state).toHaveLength(2);
+      for(const panel of state){expect(panel.alpha).toBeGreaterThanOrEqual(.9);expect(panel.alpha).toBeLessThan(1);expect(panel.contrast).toBeGreaterThanOrEqual(4.5);expect(panel.size).toBeGreaterThanOrEqual(15);expect(panel.blur).not.toBe('none');}
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await expect(page.locator('#truth a[href="./signin.html"]')).toBeVisible();
+      await expect(page.locator('#pricing')).toContainText('Paid enrollment is closed');
+    }
+  }
+});
