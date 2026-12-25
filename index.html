@@ -102,11 +102,12 @@
 .reset-confirm p{margin:0 0 12px}
 @media(prefers-reduced-motion:no-preference){.panel{animation:panel-rise .7s cubic-bezier(.2,.7,.2,1) both}.panel-interview{animation-delay:.08s}.panel-roles{animation-delay:.16s}.panel-results{animation-delay:.1s}.panel-build{animation-delay:.18s}.panel-hub{animation-delay:.26s}.hero-copy{animation:panel-rise .9s ease both}.orb{animation:orb-breathe 5.5s ease-in-out infinite}.rolecard:nth-child(2) .orb{animation-delay:-1.4s}.rolecard:nth-child(3) .orb{animation-delay:-2.8s}.rolecard:nth-child(4) .orb{animation-delay:-4.1s}.btn{transition:transform .2s ease,box-shadow .2s ease}.btn:hover{transform:translateY(-1px)}}
 @keyframes panel-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@keyframes orb-breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.22)}}.idle-frame{width:100%;max-width:420px;display:grid;gap:14px;justify-items:center}.idle-frame .progress-track{width:100%}@media (prefers-reduced-motion:no-preference){.hero-art{animation:hero-drift 40s ease-in-out infinite alternate}}@keyframes hero-drift{from{transform:scale(1.02)}to{transform:scale(1.06) translate3d(-.6%,.4%,0)}}.orb img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}.hub-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.hub-head h3{margin:0}</style>
+@keyframes orb-breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.22)}}.idle-frame{width:100%;max-width:420px;display:grid;gap:14px;justify-items:center}.idle-frame .progress-track{width:100%}@media (prefers-reduced-motion:no-preference){.hero-art{animation:hero-drift 40s ease-in-out infinite alternate}}@keyframes hero-drift{from{transform:scale(1.02)}to{transform:scale(1.06) translate3d(-.6%,.4%,0)}}.orb img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}.hub-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.hub-head h3{margin:0}@media(min-width:1101px){.primary-work{grid-template-columns:repeat(2,minmax(0,1fr))}.guides-row{grid-template-columns:minmax(0,1fr)}.guides-row .roster{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
 <link rel="stylesheet" href="./assets/cinematic-app.css">
 </head>
 <body>
-<nav class="site-nav"><div class="wrap nav"><a class="brand" href="#home" aria-label="Think Tank home"><span class="brandmark" aria-hidden="true">✧</span> THINK TANK</a><div class="navlinks"><a href="#home">Home</a><a href="#idea-hub">My Ideas</a><a href="./workspace.html" data-testid="open-workspace">Idea Workspace</a><a href="#roles">Explore</a><a href="#about">About</a></div><a class="nav-action" href="#interview">Start creating ↗</a></div></nav>
+<nav class="site-nav"><div class="wrap nav"><a class="brand" href="#home" aria-label="Think Tank home"><span class="brandmark" aria-hidden="true">✧</span> THINK TANK</a><div class="navlinks"><a href="#home">Home</a><a href="#idea-hub">My Ideas</a><a href="./workspace.html" data-testid="open-workspace">Idea Workspace</a><a href="#roles">Explore</a><a href="#about">About</a></div><a class="nav-action" href="#start">Start creating ↗</a></div></nav>
 <header class="hero" id="home">
 <div class="hero-art" aria-hidden="true"><div class="sky-haze"></div><div class="portal"></div><div class="ridge far"></div><div class="ridge near"></div><div class="lake"></div></div>
 <div class="wrap hero-content">
@@ -116,7 +117,7 @@
 <main>
 <section class="board" aria-label="Think Tank workspace"><div class="wrap">
 
-<div class="board-row">
+<div class="board-row primary-work">
  <article class="panel panel-start" id="start" aria-labelledby="startTitle">
   <div class="panel-head"><span>1 · START</span><span>Local · V0</span></div>
   <div class="panel-body panel-art">
@@ -156,19 +157,7 @@
   </div>
  </article>
 
- <article class="panel panel-roles" id="roles">
-  <div class="panel-head"><span>3 · FOUR ROLES</span><span>Deterministic · V0</span></div>
-  <div class="panel-body">
-   <h2>Four perspectives. One stronger idea.</h2>
-   <p class="muted">These are transparent, deterministic Think Tank roles in V0, not independently running AI agents.</p>
-   <div class="roster">
-    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-critic.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Critic</b><span class="muted">Challenges assumptions and blind spots.</span></div>
-    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-score.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Scorecard</b><span class="muted">Evaluates a fixed first-pass rubric.</span></div>
-    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-synth.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Synthesizer</b><span class="muted">Connects answers into a durable record.</span></div>
-    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-match.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Matchmaker</b><span class="muted">Identifies a strategic pattern to test.</span></div>
-   </div>
-  </div>
- </article>
+
 </div>
 
 <div class="board-row">
@@ -264,6 +253,22 @@
     <p class="status">Export a portable JSON copy, or restore one you saved. There is no account or server sync in the verified V0.</p>
     <div class="actions"><button class="btn" id="exportBtn" data-testid="export-record">↓ Export JSON</button><button class="btn" id="importBtn" type="button">↑ Import JSON</button><input class="hidden" id="importInput" data-testid="import-record" type="file" accept="application/json,.json"></div>
     <div class="status" id="portabilityStatus" data-testid="portability-status" role="status" aria-live="polite">Ready.</div>
+   </div>
+  </div>
+ </article>
+</div>
+
+<div class="board-row guides-row">
+ <article class="panel panel-roles" id="roles">
+  <div class="panel-head"><span>3 · FOUR ROLES</span><span>Deterministic · V0</span></div>
+  <div class="panel-body">
+   <h2>Four perspectives. One stronger idea.</h2>
+   <p class="muted">These are transparent, deterministic Think Tank roles in V0, not independently running AI agents.</p>
+   <div class="roster">
+    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-critic.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Critic</b><span class="muted">Challenges assumptions and blind spots.</span></div>
+    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-score.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Scorecard</b><span class="muted">Evaluates a fixed first-pass rubric.</span></div>
+    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-synth.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Synthesizer</b><span class="muted">Connects answers into a durable record.</span></div>
+    <div class="rolecard"><div class="orb" aria-hidden="true"><img src="assets/orb-match.jpg" alt="" width="240" height="240" loading="lazy" decoding="async"></div><b>The Matchmaker</b><span class="muted">Identifies a strategic pattern to test.</span></div>
    </div>
   </div>
  </article>
