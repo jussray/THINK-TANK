@@ -384,3 +384,33 @@ test('Back revises an earlier answer and preserves the later draft',async({page}
   expect(result.record.answers[2].answer).toBe(DEFAULT_ANSWERS[2]);
   expect(result.record.versions).toHaveLength(1);
 });
+
+
+for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+  test(`start navigation prioritizes the actual interview and keeps role guidance reachable (${viewport.width})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const first = page.locator('.board-row').first();
+    await expect(first.locator(':scope > article')).toHaveCount(2);
+    await expect(first.locator('#start')).toBeVisible();
+    await expect(first.locator('#interview')).toBeVisible();
+    await expect(page.locator('#roles .rolecard')).toHaveCount(4);
+    await expect(page.locator('#roles')).not.toHaveJSProperty('hidden', true);
+    const entry = viewport.width > 650 ? page.locator('.nav-action') : page.getByRole('link',{name:'Start Exploring'});
+    await entry.click();
+    await expect(page).toHaveURL(/#start$/);
+    await expect(page.getByTestId('idea-input')).toBeEditable();
+    await page.getByTestId('idea-input').fill('A safe synthetic idea for the focused interview.');
+    await page.getByTestId('start-interview').click();
+    await expect(page.getByTestId('answer-input')).toBeEditable();
+    await page.getByTestId('answer-input').fill('A synthetic customer who wants a clear decision.');
+    await page.getByTestId('submit-answer').click();
+    await expect(page.locator('#sessionState')).toHaveText('QUESTION 2/4');
+    await page.reload();
+    await expect(page.locator('#sessionState')).toHaveText('QUESTION 2/4');
+    await expect(page.getByTestId('transcript')).toContainText('A synthetic customer');
+    await page.getByRole('link',{name:'See how it works'}).click();
+    await expect(page).toHaveURL(/#roles$/);
+    await expect(page.getByRole('heading',{name:'Four perspectives. One stronger idea.'})).toBeVisible();
+  });
+}
