@@ -72,3 +72,28 @@ test('cinematic polish retains mobile focus and reduced-motion support', async (
   await expect(page.locator('.result-tab').first()).toHaveCSS('min-height','44px');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
 });
+
+
+test('phone home keeps the real workspace navigation visible and reaches its own coherent working surface', async ({page})=>{
+  for (const width of [320,390]) {
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/');
+    const workspaceLink=page.getByTestId('open-workspace');
+    await expect(workspaceLink).toBeVisible();
+    await expect(workspaceLink).toHaveAttribute('href','./workspace.html');
+    const navBox=await workspaceLink.boundingBox();expect(navBox.x+navBox.width).toBeLessThanOrEqual(width);
+    await expect(page.getByTestId('start-interview')).toBeVisible();
+    expect(await page.locator('#start .panel-head').evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getBoundingClientRect().width;})).toBeGreaterThan(10);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
+    await workspaceLink.click();
+    await expect(page).toHaveURL(/workspace\.html$/);
+    await expect(page.getByTestId('workspace-boundary')).toContainText('not external market evidence');
+    await expect(page.getByTestId('workspace-export-selected')).toBeVisible();
+    await expect(page.getByTestId('workspace-export-all')).toBeVisible();
+    expect(await page.locator('h1').evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getBoundingClientRect().width;})).toBeGreaterThan(10);
+    expect(await page.getByTestId('workspace-export-selected').evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getBoundingClientRect().width;})).toBeGreaterThan(10);
+    expect(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundImage)).toContain('think-tank-hero-scene.webp');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
+  }
+});

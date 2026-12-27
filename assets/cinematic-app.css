@@ -134,3 +134,34 @@ body > header,body > main,body > footer{position:relative;z-index:1}
 
 /* Keep the guided interview stable while a saved answer is being processed. */
 #answerBtn:disabled,#backBtn:disabled{opacity:.55;cursor:not-allowed}
+
+/* Home reference: preserve the scene, glass and real interview ownership.
+   Start and guided interview stay primary; secondary boards remain reachable. */
+@media(min-width:1101px){
+  .hero{min-height:390px}
+  .hero-content{padding-top:28px;padding-bottom:28px}
+  .primary-work{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+}
+@media(max-width:650px){
+  /* Keep the actual workspace link visible instead of dropping it on phones. */
+  .site-nav .nav{flex-wrap:wrap;gap:6px 12px;padding:8px 0}
+  .site-nav .navlinks{width:100%;min-width:0;justify-content:space-between;gap:6px}
+  .site-nav .navlinks a[data-testid="open-workspace"]{display:inline-flex}
+  .site-nav .navlinks a{font-size:12px;white-space:nowrap}
+  .hero{min-height:390px}
+  .hero-content{padding:28px 0}
+  .hero-copy h1{font-size:clamp(2.5rem,10.4vw,3.5rem);line-height:1.04}
+  .hero-lede{font-size:14px;line-height:1.5}
+  .hero-actions{gap:8px}
+  .truth-note{font-size:12px;line-height:1.5}
+  .board{padding:18px 0 32px}
+  .panel-start .interview-tip{margin-bottom:6px}
+  #startBtn{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.hero-art,.panel,.hero-copy,.orb{animation:none!important;transition:none!important}}
+
+/* Use the same legible type stack throughout, with named offline fallbacks. */
+.eyebrow,.mono,.panel-head,.interview-progress-meta,.micro-label{
+  font-family:Inter,"DejaVu Sans",ui-sans-serif,system-ui,sans-serif;
+}
+.hero-perks p,.hub-item-title,.result-number{font-family:"Playfair Display","DejaVu Serif",Georgia,serif}
