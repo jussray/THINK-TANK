@@ -6,13 +6,13 @@
 <title>Think Tank — Idea Workspace</title>
 <meta name="description" content="Founder-owned idea workspace with local proposals, explicit approvals and portable Idea Records.">
 <style>
-:root{--ink:#14161a;--panel:#1c1f25;--paper:#edeae2;--dim:#b9b6ad;--brass:#c9a227;--teal:#70bba9;--line:#33363c;--rust:#d97b5f}
-*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font:15px system-ui,sans-serif}button,input,textarea{font:inherit}
+:root{color-scheme:dark;--ink:#080718;--panel:#110e2b;--paper:#f3f0ff;--dim:#c4bdd8;--brass:#d2c4ff;--teal:#58d2ec;--line:#493b69;--rust:#e9505a}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font:15px Inter,"DejaVu Sans",system-ui,sans-serif}button,input,textarea{font:inherit}
 a{color:var(--brass)}button{cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
-header{padding:19px 25px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.brand,h1,h2,h3{font-family:Georgia,serif;font-weight:normal}.brand{font-size:24px;color:var(--paper);text-decoration:none}.brand span{color:var(--brass)}
+header{padding:19px 25px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.brand,h1,h2,h3{font-family:"Playfair Display","DejaVu Serif",Georgia,serif;font-weight:normal}.brand{font-size:24px;color:var(--paper);text-decoration:none}.brand span{color:var(--brass)}
 .badge,.pill{color:var(--dim);border:1px solid var(--line);border-radius:25px;font-size:11px;padding:6px 10px}
 .shell{max-width:1400px;margin:auto;display:grid;grid-template-columns:235px minmax(0,1fr);min-height:calc(100vh - 76px)}aside{border-right:1px solid var(--line);padding:22px 16px}main{padding:30px;min-width:0}
-.label{color:var(--brass);font:11px ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}.muted{color:var(--dim);line-height:1.6}.small{font-size:12px}
+.label{color:var(--brass);font:11px Inter,"DejaVu Sans",ui-sans-serif,system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase}.muted{color:var(--dim);line-height:1.6}.small{font-size:12px}
 h1{font-size:clamp(30px,4vw,45px);margin:11px 0}h2{font-size:26px;margin:0 0 14px}h3{font-size:20px;margin:0 0 10px}
 .btn{border:1px solid var(--line);background:transparent;color:var(--paper);border-radius:4px;padding:10px 14px;text-decoration:none;display:inline-block;text-align:center}
 .btn.primary{color:var(--ink);background:var(--brass);border-color:var(--brass);font-weight:650}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}
@@ -28,6 +28,15 @@ label{display:block;margin:12px 0 7px;font-size:13px;color:var(--dim)}.pill{padd
 #status{min-height:24px;color:var(--teal);font-size:13px}#subtitle{margin-bottom:0}.topActions{gap:8px}.empty{padding:40px;text-align:center}
 @media(max-width:900px){.shell{grid-template-columns:185px minmax(0,1fr)}main{padding:23px}.grid{grid-template-columns:1fr}}
 @media(max-width:640px){header{padding:16px}.shell{display:block}aside{border-right:0;border-bottom:1px solid var(--line);padding:15px}.nav{display:inline-block;width:auto;margin-right:6px}#ideaList{display:flex;overflow:auto}.idea-item{min-width:150px;max-width:200px}main{padding:18px 14px}.card{padding:16px}}
+/* Match the Think Tank reference without importing editor placeholders or replacing the working workspace. */
+body{background:linear-gradient(180deg,rgba(8,7,24,.89),rgba(8,7,24,.96)),url('./assets/think-tank-hero-scene.webp') center/cover fixed no-repeat}
+header{background:rgba(8,7,24,.82);border-color:var(--line)}
+aside{background:rgba(8,7,24,.72)}
+.card,.notice,.idea-item{border-radius:12px;background:linear-gradient(145deg,rgba(25,18,48,.96),rgba(13,11,32,.94))}
+.nav.active{box-shadow:inset 3px 0 #8a68ff}.btn,.nav{border-radius:9px;min-height:44px}.btn.primary{background:#b39cff;border-color:#b39cff;color:#160b2e}
+textarea{border-radius:10px}.idea-item.selected{border-color:#b39cff}
+@media(max-width:640px){header{gap:9px}.row.topActions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.topActions .btn{min-width:0;overflow-wrap:anywhere}.topActions #importBackupBtn{grid-column:1/-1}.nav{font-size:13px;max-width:100%;white-space:normal}.card,.notice{overflow-wrap:anywhere}aside{background:rgba(8,7,24,.92)}}
+@media(prefers-reduced-transparency:reduce){body{background:var(--ink)}header,aside,.card,.notice,.idea-item{background:var(--panel)}}
 </style>
 </head>
 <body>
