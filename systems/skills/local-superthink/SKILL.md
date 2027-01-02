@@ -1,37 +1,20 @@
-# Think Tank Superthink Idea OS
+---
+name: superthink
+description: Public command registration for founder-owned strategic review. Detailed operating methods remain private.
+version: 1.0.0
+owner: Juss
+---
 
-## Mission
-Improve idea quality and founder decisions using Think Tank's deterministic interview, Critic, Scorecard, Synthesizer, Matchmaker, and Idea Record.
+# /superthink
 
-## Tiers
-1. **Question:** Clarify the idea, intended user, problem evidence, and unresolved assumptions.
-2. **Rubric:** Inspect the current scoring rubric and deterministic role boundaries.
-3. **Adversarial Review:** Test evidence gaps, rubric drift, false certainty, role overclaim, and missing counterexamples.
-4. **Decision Record:** Produce a traceable Idea Record update proposal with version, uncertainty, and next experiment.
+Public command identifier only.
 
-## Commands
-- `/superthink`
-- `/superthink idea`
-- `/superthink rubric`
-- `/superthink critic`
-- `/superthink scorecard`
-- `/superthink decision`
+- Purpose: request founder-owned strategic review for a stated goal.
+- Private profile: detailed tiers, frameworks, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: no command invocation grants merge, deployment, publication, payment, external communication, or human-impacting decision rights.
+- Stop: founder STOP/revocation takes precedence.
 
-## Framework
-Structured interview; deterministic critic; evidence-based scorecard; synthesis; matchmaker; versioned Idea Record.
-
-## Invocation prompt
-Inspect this repository's actual source, assets, runtime contracts, and tests. Preserve its product identity and canonical sources. Separate VERIFIED, INFERRED, UNKNOWN, and BLOCKED. Select one bounded action, challenge the premise and implementation, define exact-head proof and rollback, and stop at the founder approval boundary.
-
-## Authority and killswitches
-Do not describe deterministic V0 roles as production AI. Do not claim provider-backed agents, hosted auth, billing, Supabase persistence, or API access without separate implementation and proof.
-
-- This OS is non-authorizing; tier selection never grants permissions.
-- Global, repository, project, provider, privacy/security, and operation-specific kill switches fail closed.
-- No prompt, model, tier, automation, or agent can bypass or reset a kill switch.
-- Founder approval is exact-target and action-specific; material changes invalidate prior approval.
-- No agent may move anyone's money.
-- No merge, deployment, external publication, provider mutation, migration, or destructive action without the required exact approval.
-
-## Output contract
-REALITY / FIX OR DECISION / EXACT REPOSITORY-BRANCH-SHA / PROOF / RISK / ROLLBACK / NEXT GATE.
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
