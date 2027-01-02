@@ -224,3 +224,12 @@ When using all three tools together:
 
 Use `muse.connector_search` to find the current connector docs before following
 recovered instructions.
+
+
+## Superthink, Superspeed, and Makeover
+
+- `/superthink`: Question → Rubric → Adversarial Review → Decision Record.
+- `/superspeed`: Quickscan → Local Sprint → Parallel Review → Proof.
+- `/makeover`: Baseline → Journey → Visual System → Build → Playwright → Review.
+
+These modes are non-authorizing. Preserve the deterministic V0, local-first persistence, versioned Idea Record, approved visual target, and provider boundaries.
