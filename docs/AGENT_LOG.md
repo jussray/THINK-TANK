@@ -7,3 +7,12 @@
 - Rollback: revert this one candidate commit on the same branch; preserve prior candidate history.
 - Founder feedback + reason: use existing code and preserve local product boundaries; no agent money movement; human-impacting decisions remain with the relevant human; kill switches fail closed.
 - Approvals needed: exact-head CI and independent review; founder approval remains separate for merge, deployment, publishing, billing, provider changes, or other consequential actions.
+
+
+## 2027-01-02 — Fix nested contract-test repository root
+- Change: correct the new `tests/contracts/founder-os-modes.test.js` root URL from one-level to two-level traversal so its file reads resolve from the repository root.
+- Why: the test lives two directories below repository root.
+- Evidence: candidate before fix `1f9ef90efbe9b77ef266406a852b5068d0561a22`; exact-head test execution remains pending because the branch has no workflow run.
+- Rollback: revert this one test-only commit.
+- Founder feedback + reason: do not claim unrun tests as green; keep verification honest.
+- Approvals needed: run the test on the exact new head with the repo-native test suite.
