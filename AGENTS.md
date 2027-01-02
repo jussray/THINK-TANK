@@ -88,10 +88,10 @@ This extends the existing continuity system; it does not create a parallel OS, a
 For explicit owner requests to add to tasks or update automations, refine the relevant existing scheduled task in place; preserve identity, cadence, enabled state, original purpose and unrelated instructions. Never create, close, pause, delete or replace a task to fit a quota. Report missing scheduler access or a missing suitable task. Export only sanitized applicable workflow instructions into the authorized project's existing carrier, never private prompts, scheduler IDs, personal data or secrets. Use non-sensitive fingerprints and 5W1H receipts; separate actual scheduler readback, repository/CI, and observed runtime evidence. Do not blindly retry uncertain delivery or close issues before verified acceptance. Preserve local product boundaries, deterministic V0 evidence, idea ownership and consent. No portfolio authority, live AI, billing, publishing or production authority is conferred. Instruction export is not runtime adoption or provider activation.
 
 
-## Superthink, Superspeed, and Makeover
+## Public founder OS command identifiers
 
-- `/superthink` runs Question → Rubric → Adversarial Review → Decision Record. It is grounded in Think Tank's deterministic interview, Critic, Scorecard, Synthesizer, Matchmaker, and versioned Idea Record.
-- `/superspeed` runs Quickscan → Local Sprint → Parallel Review → Proof. Preserve the local-first V0 boundary and prove storage, recovery, and responsive behavior.
-- `/makeover` runs Baseline → Journey → Visual System → Build → Playwright → Review. The founder-approved committed PNG remains the exact visual target; do not regenerate or substitute it.
+- `/superthink`: request a strategic review.
+- `/superspeed`: request bounded execution planning and proof review.
+- `/makeover`: request a product-experience review.
 
-These modes do not authorize provider-backed AI, hosted accounts, external research, billing, Supabase persistence, API access, migration, publication, or deployment. A mode never upgrades an unverified capability into a production claim. Global, repository, project, provider, privacy/security, and operation-specific kill switches fail closed. Founder STOP is authoritative. No agent may move money.
+These are public command identifiers only. Detailed tiers, frameworks, prompts, and repository-specific methods remain in the private founder-controlled profile source. If that profile is unavailable, remain read-only. No command grants hosted AI, billing, external research, migration, deployment, or human-impacting authority. Founder STOP/revocation takes precedence.
