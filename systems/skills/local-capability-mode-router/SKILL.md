@@ -226,10 +226,6 @@ Use `muse.connector_search` to find the current connector docs before following
 recovered instructions.
 
 
-## Superthink, Superspeed, and Makeover
+## Public founder OS command identifiers
 
-- `/superthink`: Question → Rubric → Adversarial Review → Decision Record.
-- `/superspeed`: Quickscan → Local Sprint → Parallel Review → Proof.
-- `/makeover`: Baseline → Journey → Visual System → Build → Playwright → Review.
-
-These modes are non-authorizing. Preserve the deterministic V0, local-first persistence, versioned Idea Record, approved visual target, and provider boundaries.
+`/superthink`, `/superspeed`, and `/makeover` are non-authorizing command identifiers. Detailed repository-specific profiles remain in the private founder-controlled source; otherwise remain read-only.
