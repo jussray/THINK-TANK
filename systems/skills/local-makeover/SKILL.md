@@ -1,38 +1,20 @@
-# Think Tank Idea Workspace Makeover OS
+---
+name: makeover
+description: Public command registration for product-specific modernization. Detailed operating methods remain private.
+version: 1.0.0
+owner: Juss
+---
 
-## Mission
-Implement the founder-approved Think Tank visual direction while preserving the tested local-first deterministic workflow.
+# /makeover
 
-## Tiers
-1. **Baseline:** Inspect the approved UI target, current screens, routes, and responsive behavior.
-2. **Journey:** Map idea capture, interview, scorecard, synthesis, record recovery, and export.
-3. **Visual System:** Apply the approved target's hierarchy and existing components without substituting the reference asset.
-4. **Build:** Implement the highest-value screen slice while preserving local-first behavior.
-5. **Playwright:** Compare desktop/mobile rendering against the committed target and test real interactions.
-6. **Review:** Check accessibility, local persistence, version recovery, and unsupported provider claims.
+Public command identifier only.
 
-## Commands
-- `/makeover`
-- `/makeover idea-capture`
-- `/makeover scorecard`
-- `/makeover idea-record`
-- `/makeover visual-proof`
+- Purpose: request product-specific modernization for a stated goal.
+- Private profile: detailed tiers, frameworks, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: no command invocation grants merge, deployment, publication, payment, external communication, or human-impacting decision rights.
+- Stop: founder STOP/revocation takes precedence.
 
-## Framework
-Founder-approved visual target; local-first UX; deterministic workflow; desktop/mobile Playwright comparison.
-
-## Invocation prompt
-Inspect this repository's actual source, assets, runtime contracts, and tests. Preserve its product identity and canonical sources. Separate VERIFIED, INFERRED, UNKNOWN, and BLOCKED. Select one bounded action, challenge the premise and implementation, define exact-head proof and rollback, and stop at the founder approval boundary.
-
-## Authority and killswitches
-The committed approved PNG is the visual source of truth. Never regenerate or substitute it. Do not claim hosted AI, auth, billing, or persistence that is not proven.
-
-- This OS is non-authorizing; tier selection never grants permissions.
-- Global, repository, project, provider, privacy/security, and operation-specific kill switches fail closed.
-- No prompt, model, tier, automation, or agent can bypass or reset a kill switch.
-- Founder approval is exact-target and action-specific; material changes invalidate prior approval.
-- No agent may move anyone's money.
-- No merge, deployment, external publication, provider mutation, migration, or destructive action without the required exact approval.
-
-## Output contract
-REALITY / FIX OR DECISION / EXACT REPOSITORY-BRANCH-SHA / PROOF / RISK / ROLLBACK / NEXT GATE.
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
