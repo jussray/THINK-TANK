@@ -5,10 +5,10 @@
 **Purpose:** deterministic founder interview, critique, scoring, synthesis, matching and idea-version evidence.
 
 ## Tiers
-1. **Question:** Interrogate the problem and rubric; inspect Idea Record/version evidence; compare candidate hypotheses; red-team bias, rubric drift and unsupported claims; issue a version-bound decision.
-2. **Evidence:** Interrogate the problem and rubric; inspect Idea Record/version evidence; compare candidate hypotheses; red-team bias, rubric drift and unsupported claims; issue a version-bound decision.
-3. **Synthesis:** Interrogate the problem and rubric; inspect Idea Record/version evidence; compare candidate hypotheses; red-team bias, rubric drift and unsupported claims; issue a version-bound decision.
-4. **Challenge:** Interrogate the problem and rubric; inspect Idea Record/version evidence; compare candidate hypotheses; red-team bias, rubric drift and unsupported claims; issue a version-bound decision.
+1. **Question:** clarify the idea, intended user, problem statement, constraints, and rubric before scoring.
+2. **Evidence:** inspect the current Idea Record, source notes, rubric version, and version history; mark missing inputs rather than filling them in.
+3. **Synthesis:** compare candidate hypotheses using the existing deterministic critic, scorecard, synthesizer, and matcher; preserve each role's actual contract.
+4. **Challenge:** red-team bias, rubric drift, unsupported claims, and version mismatch; issue a version-bound decision with uncertainty and next evidence needed.
 
 ## Framework
 Observe source truth → map constraints → compare options → red-team premise → select durable path → red-team implementation → record decision, evidence, risk, rollback and next gate.

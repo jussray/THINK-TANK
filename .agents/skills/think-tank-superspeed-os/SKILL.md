@@ -5,10 +5,10 @@
 **Purpose:** deterministic founder interview, critique, scoring, synthesis, matching and idea-version evidence.
 
 ## Tiers
-1. **Scan:** Inspect current Idea Record and version; run the smallest deterministic rubric/critic/synthesizer slice; verify the version receipt and local recovery path; report what remains unproven.
-2. **Score:** Inspect current Idea Record and version; run the smallest deterministic rubric/critic/synthesizer slice; verify the version receipt and local recovery path; report what remains unproven.
-3. **Reconcile:** Inspect current Idea Record and version; run the smallest deterministic rubric/critic/synthesizer slice; verify the version receipt and local recovery path; report what remains unproven.
-4. **Proof:** Inspect current Idea Record and version; run the smallest deterministic rubric/critic/synthesizer slice; verify the version receipt and local recovery path; report what remains unproven.
+1. **Scan:** bind the task to the exact repository, Idea Record ID, record version, rubric version, and expected output.
+2. **Score:** run only the existing deterministic rubric/critic slice needed for the task; do not invent provider-backed analysis.
+3. **Reconcile:** compare the output with the source record and version receipt; preserve previous versions and local recovery behavior.
+4. **Proof:** run the narrowest contract tests and verify the exact version receipt; distinguish deterministic computation from AI/provider execution.
 
 ## Framework
 Observe exact repo/head → inspect narrowly → reuse existing assets → patch one proven cause → run focused checks → inspect exact-head evidence → record rollback and next gate.

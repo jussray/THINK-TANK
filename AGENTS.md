@@ -96,3 +96,12 @@ For explicit owner requests to add to tasks or update automations, refine the re
 - Authority: advisory/planning only. FCR retains consequential authority. Do not describe deterministic roles as production AI. Provider-backed agents, auth, billing, Team, and API access require separate implementation and proof. No provider use, billing, publishing, migration, or production claims by command.
 - Kill switches: global, repository, product, provider, privacy/security, and operation-specific stops fail closed. An active stop blocks the affected operation; no prompt, skill, tier, model, agent, or provider may clear or bypass it.
 - Runtime truth: these definitions are repository-local agent contracts, not proof of UI/runtime command activation.
+
+## Repository-native Makeover OS
+
+- `/makeover` is the THINK-TANK product-modernization OS: Record → Rubric → Synthesis → Recovery. Improve the existing deterministic Idea Record journey, rubric clarity, critic/synthesizer output, version history, and local recovery without claiming live AI.
+- Tiers: M0 Reality → M1 Record journey → M2 Rubric clarity → M3 Bounded build → M4 Contract/browser proof → M5 Review and rollback.
+- Prompt pack: Audit the real Idea Record/routes; Design a clearer evidence-to-decision journey; Build one reversible change; Verify deterministic contracts and version recovery; Red-team rubric drift and unsupported AI claims; Handoff exact head, proof, rollback, and founder gate.
+- Preserve the V0 deterministic boundary. Provider-backed agents, Supabase persistence, auth, billing, Team, and API access remain separate implementation and proof gates.
+- FCR retains consequential authority. No agent may move money. Human-impacting decisions stay with the relevant human. Global, repository, product, provider, privacy/security, and operation-specific kill switches fail closed and cannot be cleared or bypassed by a command, prompt, tier, model, or agent.
+- Repository-local command docs do not prove runtime activation or production readiness.
