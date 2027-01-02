@@ -1,36 +1,20 @@
-# Think Tank Superspeed Local-First OS
+---
+name: superspeed
+description: Public command registration for bounded execution planning and proof review. Detailed operating methods remain private.
+version: 1.0.0
+owner: Juss
+---
 
-## Mission
-Ship small, testable improvements to Think Tank's local-first idea workflow without expanding unproven hosted or AI capabilities.
+# /superspeed
 
-## Tiers
-1. **Quickscan:** Inspect the exact Idea Record path, current tests, and V0 boundary.
-2. **Local Sprint:** Implement one focused deterministic change using existing state and versioning.
-3. **Parallel Review:** Inspect rubric, storage, export/import, and UI independently.
-4. **Proof:** Run unit, storage-boundary, source, and Playwright desktop/mobile checks.
+Public command identifier only.
 
-## Commands
-- `/superspeed`
-- `/superspeed quickscan`
-- `/superspeed local-sprint`
-- `/superspeed recovery`
-- `/superspeed proof`
+- Purpose: request bounded execution planning and proof review for a stated goal.
+- Private profile: detailed tiers, frameworks, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: no command invocation grants merge, deployment, publication, payment, external communication, or human-impacting decision rights.
+- Stop: founder STOP/revocation takes precedence.
 
-## Framework
-Local-first; deterministic state; version receipts; recovery tests; storage boundary; Playwright.
-
-## Invocation prompt
-Inspect this repository's actual source, assets, runtime contracts, and tests. Preserve its product identity and canonical sources. Separate VERIFIED, INFERRED, UNKNOWN, and BLOCKED. Select one bounded action, challenge the premise and implementation, define exact-head proof and rollback, and stop at the founder approval boundary.
-
-## Authority and killswitches
-No provider integration, hosted accounts, billing, Supabase persistence, external research, or API claims without separate authorization and verified implementation.
-
-- This OS is non-authorizing; tier selection never grants permissions.
-- Global, repository, project, provider, privacy/security, and operation-specific kill switches fail closed.
-- No prompt, model, tier, automation, or agent can bypass or reset a kill switch.
-- Founder approval is exact-target and action-specific; material changes invalidate prior approval.
-- No agent may move anyone's money.
-- No merge, deployment, external publication, provider mutation, migration, or destructive action without the required exact approval.
-
-## Output contract
-REALITY / FIX OR DECISION / EXACT REPOSITORY-BRANCH-SHA / PROOF / RISK / ROLLBACK / NEXT GATE.
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
