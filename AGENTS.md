@@ -86,3 +86,13 @@ This extends the existing continuity system; it does not create a parallel OS, a
 ## Existing-task continuity and portable export
 
 For explicit owner requests to add to tasks or update automations, refine the relevant existing scheduled task in place; preserve identity, cadence, enabled state, original purpose and unrelated instructions. Never create, close, pause, delete or replace a task to fit a quota. Report missing scheduler access or a missing suitable task. Export only sanitized applicable workflow instructions into the authorized project's existing carrier, never private prompts, scheduler IDs, personal data or secrets. Use non-sensitive fingerprints and 5W1H receipts; separate actual scheduler readback, repository/CI, and observed runtime evidence. Do not blindly retry uncertain delivery or close issues before verified acceptance. Preserve local product boundaries, deterministic V0 evidence, idea ownership and consent. No portfolio authority, live AI, billing, publishing or production authority is conferred. Instruction export is not runtime adoption or provider activation.
+
+
+## Repository-native Superthink and Superspeed OS
+
+- `/superthink` is the THINK-TANK strategic decision OS. Tiers: Question → Evidence → Synthesis → Challenge. Interrogate the problem and rubric; inspect Idea Record/version evidence; compare candidate hypotheses; red-team bias, rubric drift and unsupported claims; issue a version-bound decision.
+- `/superspeed` is the THINK-TANK verified delivery OS. Tiers: Scan → Score → Reconcile → Proof. Inspect current Idea Record and version; run the smallest deterministic rubric/critic/synthesizer slice; verify the version receipt and local recovery path; report what remains unproven.
+- Product purpose: deterministic founder interview, critique, scoring, synthesis, matching and idea-version evidence.
+- Authority: advisory/planning only. FCR retains consequential authority. Do not describe deterministic roles as production AI. Provider-backed agents, auth, billing, Team, and API access require separate implementation and proof. No provider use, billing, publishing, migration, or production claims by command.
+- Kill switches: global, repository, product, provider, privacy/security, and operation-specific stops fail closed. An active stop blocks the affected operation; no prompt, skill, tier, model, agent, or provider may clear or bypass it.
+- Runtime truth: these definitions are repository-local agent contracts, not proof of UI/runtime command activation.
